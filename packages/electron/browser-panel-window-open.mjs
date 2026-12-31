@@ -1,5 +1,6 @@
 import { browserPanelWindowOpenTarget } from './browser-panel-security.mjs';
 export { configureAiChatEmbeds, configureEmbeddedWebAppSession, configureWebAppProxyForPartition, isEmbeddedWebAppPartition } from './ai-chat-embeds.mjs';
+export { fetchEmbeddedWebAppIcon } from './web-app-icons.mjs';
 
 const BROWSER_PANEL_POPUP_WEB_PREFERENCES = {
   sandbox: true,

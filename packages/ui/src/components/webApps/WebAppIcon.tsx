@@ -1,32 +1,13 @@
 import React from 'react';
-import { isChatGptWebApp, isDeepSeekWebApp, type EmbeddedWebApp } from '@/lib/embeddedWebApps';
+import { type EmbeddedWebApp } from '@/lib/embeddedWebApps';
+import { useEmbeddedWebAppIcon } from '@/hooks/useEmbeddedWebAppIcon';
 import { cn } from '@/lib/utils';
-import { ChatGptBrandIcon, DeepSeekBrandIcon } from './AiChatIcons';
 
-export const WebAppIcon: React.FC<{ app: Pick<EmbeddedWebApp, 'label' | 'url'>; className?: string }> = ({ app, className }) => {
-  const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
+export const WebAppIcon: React.FC<{ app: Pick<EmbeddedWebApp, 'id' | 'label' | 'url' | 'proxy'>; className?: string }> = ({ app, className }) => {
+  const dataUrl = useEmbeddedWebAppIcon(app);
 
-  if (isChatGptWebApp(app)) return <ChatGptBrandIcon className={className} />;
-  if (isDeepSeekWebApp(app)) return <DeepSeekBrandIcon className={className} />;
-
-  const origin = (() => {
-    try {
-      return new URL(app.url).origin;
-    } catch {
-      return '';
-    }
-  })();
-
-  if (origin && failedUrl !== app.url) {
-    return (
-      <img
-        src={`${origin}/favicon.ico`}
-        alt=""
-        aria-hidden="true"
-        className={cn('shrink-0 rounded-sm object-contain', className)}
-        onError={() => setFailedUrl(app.url)}
-      />
-    );
+  if (dataUrl) {
+    return <img src={dataUrl} alt="" aria-hidden="true" className={cn('shrink-0 rounded-sm object-contain', className)} />;
   }
 
   return (

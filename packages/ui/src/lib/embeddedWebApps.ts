@@ -97,12 +97,12 @@ const hostnameOf = (url: string): string => {
 
 const isHost = (hostname: string, domain: string): boolean => hostname === domain || hostname.endsWith(`.${domain}`);
 
-export const isChatGptWebApp = (app: Pick<EmbeddedWebApp, 'url'>): boolean => {
+const isChatGptWebApp = (app: Pick<EmbeddedWebApp, 'url'>): boolean => {
   const hostname = hostnameOf(app.url);
   return isHost(hostname, 'chatgpt.com') || isHost(hostname, 'chat.openai.com');
 };
 
-export const isDeepSeekWebApp = (app: Pick<EmbeddedWebApp, 'url'>): boolean => isHost(hostnameOf(app.url), 'deepseek.com');
+const isDeepSeekWebApp = (app: Pick<EmbeddedWebApp, 'url'>): boolean => isHost(hostnameOf(app.url), 'deepseek.com');
 
 export const effectiveEmbeddedWebAppProxy = (app: Pick<EmbeddedWebApp, 'url' | 'proxy'>): EmbeddedWebAppProxy => {
   if (app.proxy) return app.proxy;

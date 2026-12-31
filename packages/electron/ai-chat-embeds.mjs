@@ -27,7 +27,7 @@ export const chatGptProxyConfig = (env = {}) => {
   return proxyUrlConfig(raw);
 };
 
-const webAppProxySchema = z.discriminatedUnion('mode', [
+export const webAppProxySchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('system') }),
   z.object({ mode: z.literal('direct') }),
   z.object({ mode: z.literal('custom'), url: z.string().min(1) }),
