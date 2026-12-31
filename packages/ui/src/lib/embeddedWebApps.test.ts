@@ -3,7 +3,9 @@ import {
   DEFAULT_EMBEDDED_WEB_APPS,
   EMBEDDED_WEB_APPS_MAX,
   createEmbeddedWebAppId,
+  effectiveEmbeddedWebAppProxy,
   embeddedWebAppPartition,
+  embeddedWebAppProxyLabel,
   embeddedWebAppsSchema,
   hasEmbeddedWebAppUrl,
   normalizeEmbeddedWebAppUrl,
@@ -35,6 +37,21 @@ describe('embedded web apps', () => {
     expect(embeddedWebAppPartition(DEFAULT_EMBEDDED_WEB_APPS[1])).toBe('persist:openchamber-deepseek');
     expect(embeddedWebAppPartition({ id: 'kimi', url: 'https://www.kimi.com/' })).toBe('persist:openchamber-webapp-kimi');
     expect(embeddedWebAppPartition({ id: 'custom', url: 'https://chatgpt.com/' })).toBe('persist:openchamber-chatgpt');
+  });
+
+  test('parses proxy settings and applies defaults by site', () => {
+    const parsed = embeddedWebAppsSchema.parse([
+      { id: 'a', label: 'A', url: 'https://example.com/', proxy: { mode: 'custom', url: '127.0.0.1:7897' } },
+      { id: 'b', label: 'B', url: 'https://example.org/', proxy: { mode: 'direct' } },
+      { id: 'c', label: 'C', url: 'https://example.net/', proxy: { mode: 'custom', url: 'ftp://bad' } },
+    ]);
+    expect(parsed).toEqual([
+      { id: 'a', label: 'A', url: 'https://example.com/', proxy: { mode: 'custom', url: 'http://127.0.0.1:7897/' } },
+      { id: 'b', label: 'B', url: 'https://example.org/', proxy: { mode: 'direct' } },
+    ]);
+    expect(effectiveEmbeddedWebAppProxy({ url: 'https://chatgpt.com/' })).toEqual({ mode: 'custom', url: 'http://127.0.0.1:7897' });
+    expect(effectiveEmbeddedWebAppProxy({ url: 'https://example.com/' })).toEqual({ mode: 'system' });
+    expect(embeddedWebAppProxyLabel({ mode: 'direct' })).toBe('直连');
   });
 
   test('creates compact ids and detects duplicate urls', () => {

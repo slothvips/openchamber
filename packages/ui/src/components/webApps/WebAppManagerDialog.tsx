@@ -15,38 +15,68 @@ import {
   EMBEDDED_WEB_APPS_MAX,
   EMBEDDED_WEB_APP_LABEL_MAX,
   createEmbeddedWebAppId,
+  effectiveEmbeddedWebAppProxy,
+  embeddedWebAppProxyLabel,
   hasEmbeddedWebAppUrl,
+  isEmbeddedWebAppProxyMode,
+  normalizeEmbeddedWebAppProxyUrl,
   normalizeEmbeddedWebAppUrl,
   type EmbeddedWebApp,
+  type EmbeddedWebAppProxy,
+  type EmbeddedWebAppProxyMode,
 } from '@/lib/embeddedWebApps';
 import { useUIStore } from '@/stores/useUIStore';
 import { WebAppIcon } from './WebAppIcon';
 
 const PRESETS: readonly EmbeddedWebApp[] = DEFAULT_EMBEDDED_WEB_APPS;
 
+const inputClassName = 'h-8 rounded-md border border-border/60 bg-[var(--surface-elevated)] px-2.5 typography-ui-label text-foreground outline-none oc-control-focus';
+
 export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open: boolean) => void }> = ({ open, onOpenChange }) => {
   const apps = useUIStore((state) => state.embeddedWebApps);
   const setApps = useUIStore((state) => state.setEmbeddedWebApps);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
   const [label, setLabel] = React.useState('');
   const [url, setUrl] = React.useState('');
+  const [proxyMode, setProxyMode] = React.useState<EmbeddedWebAppProxyMode>('system');
+  const [proxyUrl, setProxyUrl] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
 
-  const addApp = (entry: Omit<EmbeddedWebApp, 'id'>, preferredId?: string) => {
-    if (apps.length >= EMBEDDED_WEB_APPS_MAX) {
-      setError(`最多添加 ${EMBEDDED_WEB_APPS_MAX} 个入口`);
-      return false;
-    }
-    if (hasEmbeddedWebAppUrl(apps, entry.url)) {
-      setError('该网址已添加');
-      return false;
-    }
-    const id = preferredId && !apps.some((app) => app.id === preferredId) ? preferredId : createEmbeddedWebAppId();
-    setApps([...apps, { ...entry, id }]);
+  const resetForm = () => {
+    setEditingId(null);
+    setLabel('');
+    setUrl('');
+    setProxyMode('system');
+    setProxyUrl('');
     setError(null);
-    return true;
   };
 
-  const addCustomApp = (event: React.FormEvent) => {
+  const addPreset = (preset: EmbeddedWebApp) => {
+    const current = useUIStore.getState().embeddedWebApps;
+    if (current.length >= EMBEDDED_WEB_APPS_MAX) {
+      setError(`最多添加 ${EMBEDDED_WEB_APPS_MAX} 个入口`);
+      return;
+    }
+    if (hasEmbeddedWebAppUrl(current, preset.url)) {
+      setError('该网址已添加');
+      return;
+    }
+    const id = !current.some((app) => app.id === preset.id) ? preset.id : createEmbeddedWebAppId();
+    setApps([...current, { ...preset, id, proxy: effectiveEmbeddedWebAppProxy(preset) }]);
+    setError(null);
+  };
+
+  const readProxyFromForm = (): EmbeddedWebAppProxy | null => {
+    if (proxyMode !== 'custom') return { mode: proxyMode };
+    const normalized = normalizeEmbeddedWebAppProxyUrl(proxyUrl);
+    if (!normalized) {
+      setError('请输入有效的 HTTP / HTTPS / SOCKS5 代理地址');
+      return null;
+    }
+    return { mode: 'custom', url: normalized };
+  };
+
+  const submitForm = (event: React.FormEvent) => {
     event.preventDefault();
     const trimmedLabel = label.trim().slice(0, EMBEDDED_WEB_APP_LABEL_MAX);
     const normalizedUrl = normalizeEmbeddedWebAppUrl(url);
@@ -58,14 +88,40 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
       setError('请输入有效的 http(s) 网址');
       return;
     }
-    if (addApp({ label: trimmedLabel, url: normalizedUrl })) {
-      setLabel('');
-      setUrl('');
+    const current = useUIStore.getState().embeddedWebApps;
+    if (current.some((app) => app.id !== editingId && normalizeEmbeddedWebAppUrl(app.url) === normalizedUrl)) {
+      setError('该网址已添加');
+      return;
     }
+    const proxy = readProxyFromForm();
+    if (!proxy) return;
+
+    if (editingId) {
+      setApps(current.map((app) => (app.id === editingId ? { ...app, label: trimmedLabel, url: normalizedUrl, proxy } : app)));
+      resetForm();
+      return;
+    }
+    if (current.length >= EMBEDDED_WEB_APPS_MAX) {
+      setError(`最多添加 ${EMBEDDED_WEB_APPS_MAX} 个入口`);
+      return;
+    }
+    setApps([...current, { id: createEmbeddedWebAppId(), label: trimmedLabel, url: normalizedUrl, proxy }]);
+    resetForm();
+  };
+
+  const startEditing = (app: EmbeddedWebApp) => {
+    const proxy = effectiveEmbeddedWebAppProxy(app);
+    setEditingId(app.id);
+    setLabel(app.label);
+    setUrl(app.url);
+    setProxyMode(proxy.mode);
+    setProxyUrl(proxy.mode === 'custom' ? proxy.url ?? '' : '');
+    setError(null);
   };
 
   const removeApp = (id: string) => {
-    setApps(apps.filter((app) => app.id !== id));
+    if (editingId === id) resetForm();
+    setApps(useUIStore.getState().embeddedWebApps.filter((app) => app.id !== id));
   };
 
   return (
@@ -73,7 +129,7 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>管理网页入口</DialogTitle>
-          <DialogDescription>添加上方入口后可点击左侧栏图标打开内嵌网页，每个网址保留自己的登录状态。</DialogDescription>
+          <DialogDescription>添加入口后可点击左侧栏图标打开内嵌网页；每个入口保留自己的登录状态，可随时编辑名称、网址和代理。</DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-wrap gap-1.5">
@@ -86,7 +142,7 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
                 variant="outline"
                 size="xs"
                 disabled={added}
-                onClick={() => addApp({ label: preset.label, url: preset.url }, preset.id)}
+                onClick={() => addPreset(preset)}
               >
                 <WebAppIcon app={preset} className="size-3.5" />
                 {preset.label}
@@ -96,7 +152,8 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
           })}
         </div>
 
-        <form onSubmit={addCustomApp} className="flex flex-col gap-2">
+        <form onSubmit={submitForm} className="flex flex-col gap-2">
+          <div className="typography-ui-label font-medium text-foreground">{editingId ? '编辑入口' : '添加入口'}</div>
           <div className="flex flex-col gap-1">
             <label htmlFor="web-app-label" className="typography-ui-label text-foreground">名称</label>
             <Input
@@ -117,11 +174,41 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
               onChange={(event) => { setUrl(event.target.value); setError(null); }}
             />
           </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="web-app-proxy-mode" className="typography-ui-label text-foreground">网络代理</label>
+            <select
+              id="web-app-proxy-mode"
+              value={proxyMode}
+              onChange={(event) => {
+                if (isEmbeddedWebAppProxyMode(event.target.value)) setProxyMode(event.target.value);
+                setError(null);
+              }}
+              className={inputClassName}
+            >
+              <option value="system">跟随系统</option>
+              <option value="direct">直连</option>
+              <option value="custom">自定义代理</option>
+            </select>
+          </div>
+          {proxyMode === 'custom' ? (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="web-app-proxy-url" className="typography-ui-label text-foreground">代理地址</label>
+              <Input
+                id="web-app-proxy-url"
+                value={proxyUrl}
+                inputMode="url"
+                placeholder="http://127.0.0.1:7897"
+                onChange={(event) => { setProxyUrl(event.target.value); setError(null); }}
+              />
+              <span className="typography-micro text-muted-foreground">支持 HTTP、HTTPS、SOCKS5，例如 socks5://127.0.0.1:7897</span>
+            </div>
+          ) : null}
           {error ? <p role="alert" className="typography-ui-label text-[var(--status-error)]">{error}</p> : null}
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-1.5">
+            {editingId ? <Button type="button" variant="ghost" size="sm" onClick={resetForm}>取消</Button> : null}
             <Button type="submit" variant="secondary" size="sm">
-              <Icon name="add" className="size-4" />
-              添加
+              <Icon name={editingId ? 'check' : 'add'} className="size-4" />
+              {editingId ? '保存修改' : '添加'}
             </Button>
           </div>
         </form>
@@ -132,25 +219,39 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
             <div className="rounded-md border border-border/60 px-3 py-4 text-center typography-ui-label text-muted-foreground">还没有入口</div>
           ) : (
             <div className="flex max-h-56 flex-col gap-1 overflow-y-auto pe-1">
-              {apps.map((app) => (
-                <div key={app.id} className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-1.5">
-                  <WebAppIcon app={app} className="size-4 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate typography-ui-label text-foreground">{app.label}</div>
-                    <div className="truncate typography-micro text-muted-foreground">{app.url}</div>
+              {apps.map((app) => {
+                const proxy = effectiveEmbeddedWebAppProxy(app);
+                return (
+                  <div key={app.id} className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-1.5">
+                    <WebAppIcon app={app} className="size-4 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate typography-ui-label text-foreground">{app.label}</div>
+                      <div className="truncate typography-micro text-muted-foreground">{app.url}</div>
+                      <div className="truncate typography-micro text-muted-foreground">代理：{embeddedWebAppProxyLabel(proxy)}</div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-7 w-7 p-0 text-muted-foreground"
+                      onClick={() => startEditing(app)}
+                      aria-label={`编辑 ${app.label}`}
+                    >
+                      <Icon name="edit" className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-7 w-7 p-0 text-muted-foreground hover:text-[var(--status-error)]"
+                      onClick={() => removeApp(app.id)}
+                      aria-label={`删除 ${app.label}`}
+                    >
+                      <Icon name="delete-bin-2" className="size-4" />
+                    </Button>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    className="h-7 w-7 p-0 text-muted-foreground hover:text-[var(--status-error)]"
-                    onClick={() => removeApp(app.id)}
-                    aria-label={`删除 ${app.label}`}
-                  >
-                    <Icon name="delete-bin-2" className="size-4" />
-                  </Button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

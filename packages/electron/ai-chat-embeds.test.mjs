@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHATGPT_PARTITION, DEEPSEEK_PARTITION, chatGptProxyConfig, configureAiChatEmbeds, configureEmbeddedWebAppSession, isEmbeddedWebAppPartition } from './ai-chat-embeds.mjs';
+import { CHATGPT_PARTITION, DEEPSEEK_PARTITION, chatGptProxyConfig, configureAiChatEmbeds, configureEmbeddedWebAppSession, configureWebAppProxyForPartition, isEmbeddedWebAppPartition, webAppProxyConfig } from './ai-chat-embeds.mjs';
 
 test('resolves env proxies and falls back to the local mixed port', () => {
   assert.equal(chatGptProxyConfig({ https_proxy: 'http://127.0.0.1:7897' }).proxyRules, 'http=127.0.0.1:7897;https=127.0.0.1:7897');
@@ -77,3 +77,18 @@ function expectConfig(calls, session) {
   assert.ok(calls.some((call) => call.partition === 'persist:openchamber-webapp-kimi' && call.op === 'userAgent'));
   assert.equal(calls.some((call) => call.op === 'proxy'), false);
 }
+
+test('builds system, direct and custom proxy configs for user entries', async () => {
+  assert.deepEqual(webAppProxyConfig({ mode: 'system' }), { mode: 'system' });
+  assert.deepEqual(webAppProxyConfig({ mode: 'direct' }), { mode: 'direct' });
+  assert.deepEqual(webAppProxyConfig({ mode: 'custom', url: 'socks5://127.0.0.1:1080' }), {
+    proxyRules: 'socks5=127.0.0.1:1080',
+    proxyBypassRules: '<local>;localhost;127.0.0.1;::1',
+  });
+  const { calls, session } = createSessionHarness();
+  const result = await configureWebAppProxyForPartition({ session, args: { partition: 'persist:openchamber-webapp-kimi', proxy: { mode: 'direct' } }, log: { info: () => {} } });
+  assert.deepEqual(result, { ok: true });
+  assert.equal(calls.find((call) => call.op === 'proxy').config.mode, 'direct');
+  await assert.rejects(() => configureWebAppProxyForPartition({ session, args: { partition: 'persist:other', proxy: { mode: 'direct' } } }));
+  await assert.rejects(() => configureWebAppProxyForPartition({ session, args: { partition: 'persist:openchamber-webapp-kimi', proxy: { mode: 'custom', url: 'not a url' } } }));
+});

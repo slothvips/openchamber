@@ -196,7 +196,7 @@ export type SanitizedSettings = Partial<Record<BooleanSettingsKey, boolean>>
     sidebarSections?: SidebarSection[];
     sidebarPinLists?: { id: string; name: string }[];
     draftStarters?: { type: 'command' | 'skill'; name: string }[];
-    selectionQuickReplies?: { icon: string; prompt: string }[]; embeddedWebApps?: { id: string; label: string; url: string }[];
+    selectionQuickReplies?: { icon: string; prompt: string }[]; embeddedWebApps?: { id: string; label: string; url: string; proxy?: { mode: 'system' | 'direct' | 'custom'; url?: string } | undefined }[];
     fileTreeSide?: 'left' | 'right';
     notificationMode?: 'always' | 'hidden-only';
     notificationTemplates?: object;

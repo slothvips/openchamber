@@ -1147,12 +1147,17 @@ describe('settings registry gate', () => {
       expect(response.embeddedWebApps).toEqual(apps);
     }
     const sanitized = helpers.sanitizeSettingsUpdate({ embeddedWebApps: [
-      { id: 'ok', label: ' OK ', url: 'example.com' },
+      { id: 'ok', label: ' OK ', url: 'example.com', proxy: { mode: 'custom', url: '127.0.0.1:7897' } },
       { id: 'bad id', label: 'Bad', url: 'https://example.com' },
       { id: 'scheme', label: 'Bad', url: 'javascript:alert(1)' },
+      { id: 'bad-proxy', label: 'Bad', url: 'https://example.net', proxy: { mode: 'custom', url: 'ftp://bad' } },
+      { id: 'system', label: 'System', url: 'https://example.org', proxy: { mode: 'system' } },
       { id: 'ok', label: 'Duplicate', url: 'https://example.org' },
     ] });
-    expect(sanitized).toEqual({ embeddedWebApps: [{ id: 'ok', label: 'OK', url: 'https://example.com/' }] });
+    expect(sanitized).toEqual({ embeddedWebApps: [
+      { id: 'ok', label: 'OK', url: 'https://example.com/', proxy: { mode: 'custom', url: 'http://127.0.0.1:7897/' } },
+      { id: 'system', label: 'System', url: 'https://example.org/', proxy: { mode: 'system' } },
+    ] });
     expect(helpers.sanitizeSettingsUpdate({ embeddedWebApps: 'nope' })).not.toHaveProperty('embeddedWebApps');
   });
   it('keeps the transcription prompt as typed, clears it, and refuses one over the cap', () => {

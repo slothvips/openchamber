@@ -4,10 +4,12 @@ import { Button } from '@/components/ui/button';
 import { embeddedWebAppPartition, type EmbeddedWebApp } from '@/lib/embeddedWebApps';
 import { useUIStore } from '@/stores/useUIStore';
 import { WebAppIcon } from './WebAppIcon';
+import { useReloadOnWebAppProxyChange, useSyncEmbeddedWebAppProxies } from '@/hooks/useEmbeddedWebAppProxy';
 
 const EmbeddedWebAppView: React.FC<{ app: EmbeddedWebApp; open: boolean; onClose: () => void }> = ({ app, open, onClose }) => {
   const armedRef = React.useRef(false);
   const webviewRef = React.useRef<WebviewElement | null>(null);
+  useReloadOnWebAppProxyChange(app, () => webviewRef.current?.reload());
 
   if (open) armedRef.current = true;
   if (!armedRef.current) return null;
@@ -60,11 +62,13 @@ export const EmbeddedWebApps: React.FC = () => {
   const apps = useUIStore((state) => state.embeddedWebApps);
   const activeId = useUIStore((state) => state.activeEmbeddedWebAppId);
 
+  useSyncEmbeddedWebAppProxies(apps);
+
   return (
     <>
       {apps.map((app) => (
         <EmbeddedWebAppView
-          key={app.id}
+          key={`${app.id}:${app.url}`}
           app={app}
           open={activeId === app.id}
           onClose={() => useUIStore.getState().setActiveEmbeddedWebApp(null)}
