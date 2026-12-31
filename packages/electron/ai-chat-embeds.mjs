@@ -21,8 +21,9 @@ export const chatGptProxyConfig = (env = {}) => {
   }
 };
 
-const hardenEmbeddedSession = ({ app, partitionSession }) => {
-  applyBrowserPanelUserAgent(partitionSession, process.versions.electron, browserPanelUserAgentOptions(app));
+const hardenEmbeddedSession = ({ app, partitionSession, preferChinese = false }) => {
+  const options = browserPanelUserAgentOptions(app);
+  applyBrowserPanelUserAgent(partitionSession, process.versions.electron, preferChinese ? { ...options, acceptLanguages: ['zh-CN', 'zh'] } : options);
   partitionSession.setPermissionRequestHandler((_contents, permission, callback) => {
     callback(permission === 'clipboard-sanitized-write');
   });
@@ -33,7 +34,7 @@ const hardenEmbeddedSession = ({ app, partitionSession }) => {
 export const configureAiChatEmbeds = async ({ app, session, env = process.env, log }) => {
   const chatGptSession = session.fromPartition(CHATGPT_PARTITION);
   hardenEmbeddedSession({ app, partitionSession: chatGptSession });
-  hardenEmbeddedSession({ app, partitionSession: session.fromPartition(DEEPSEEK_PARTITION) });
+  hardenEmbeddedSession({ app, partitionSession: session.fromPartition(DEEPSEEK_PARTITION), preferChinese: true });
   const proxy = chatGptProxyConfig(env);
   if (!proxy) return false;
   try {

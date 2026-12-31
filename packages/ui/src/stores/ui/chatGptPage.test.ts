@@ -8,10 +8,10 @@ beforeEach(() => {
 });
 
 describe('ChatGPT page navigation', () => {
-  test('stays open when a session is selected', () => {
+  test('closes when a session is selected', () => {
     store().setChatGptPageOpen(true);
     store().closeSurfacesBeforeSessionChange();
-    expect(store().isChatGptPageOpen).toBe(true);
+    expect(store().isChatGptPageOpen).toBe(false);
   });
 
   test('closes other main surfaces when a session is selected', () => {
@@ -28,10 +28,10 @@ describe('ChatGPT page navigation', () => {
 });
 
 describe('DeepSeek page navigation', () => {
-  test('stays open when a session is selected', () => {
+  test('closes when a session is selected', () => {
     store().setDeepSeekPageOpen(true);
     store().closeSurfacesBeforeSessionChange();
-    expect(store().isDeepSeekPageOpen).toBe(true);
+    expect(store().isDeepSeekPageOpen).toBe(false);
   });
 
   test('replaces the other embedded chat page', () => {

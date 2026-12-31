@@ -304,7 +304,6 @@ export const createNavigationActions: UIStoreSlice<
   },
 
   closeSurfacesBeforeSessionChange: () => {
-    if (get().isChatGptPageOpen || get().isDeepSeekPageOpen) return;
     get().closeMainSurfaces();
   },
 
