@@ -72,6 +72,7 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'isIntegrationsCatalogOpen'
   | 'archivePageOpenCount'
   | 'isUsageStatsPageOpen'
+  | 'isChatGptPageOpen'
   | 'isSourceBoardOpen'
   | 'isOverviewOpen'
   | 'openGuestPageId'
@@ -331,6 +332,7 @@ export const createInitialUIState = (): Pick<UIStore,
   isIntegrationsCatalogOpen: false,
   archivePageOpenCount: 0,
   isUsageStatsPageOpen: false,
+  isChatGptPageOpen: false,
   isSourceBoardOpen: false,
   isOverviewOpen: false,
   openGuestPageId: null,

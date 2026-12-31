@@ -31,7 +31,7 @@ export const TitlebarLeftControls: React.FC = () => {
   const toggleShortcut = formatShortcutForDisplay(getEffectiveShortcutCombo('toggle_sidebar', shortcutOverrides));
   const handleNewSession = React.useCallback(() => {
     guardGuestPageLeave(() => {
-      useUIStore.getState().closeMainSurfaces();
+      useUIStore.getState().closeSurfacesBeforeSessionChange();
       useSessionUIStore.getState().openNewSessionDraft();
     });
   }, []);

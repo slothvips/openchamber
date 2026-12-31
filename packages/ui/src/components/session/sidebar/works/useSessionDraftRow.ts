@@ -23,7 +23,7 @@ export function useSessionDraftRow(listed: SessionDraft, onNavigate: () => void)
     : t('sessions.sidebar.draft.attachmentsPlural', { count: attachmentCount }));
   const open = (): void => {
     guardGuestPageLeave(() => {
-      useUIStore.getState().closeMainSurfaces();
+      useUIStore.getState().closeSurfacesBeforeSessionChange();
       onNavigate();
       if (isOpen) return;
       void openSessionDraft(draft).then((complete) => {

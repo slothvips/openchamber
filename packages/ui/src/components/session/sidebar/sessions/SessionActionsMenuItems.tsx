@@ -204,7 +204,7 @@ export function SessionActionsMenuItems({
   const canOpenInNewTab = !isVSCode && !archived && sessionTabsEnabled && !hasKeptTab;
   const openInNewTab = () => {
     guardGuestPageLeave(() => {
-      useUIStore.getState().closeMainSurfaces();
+      useUIStore.getState().closeSurfacesBeforeSessionChange();
       useSessionTabsStore.getState().pinTab(session.id);
       if (!isCurrentSession) useSessionUIStore.getState().setCurrentSession(session.id, directory);
     });

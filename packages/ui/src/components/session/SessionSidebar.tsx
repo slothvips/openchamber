@@ -193,7 +193,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
       return;
     }
     guardGuestPageLeave(() => {
-      useUIStore.getState().closeMainSurfaces();
+      useUIStore.getState().closeSurfacesBeforeSessionChange();
       openNewSessionDraft(options);
       if (isVSCode) {
         window.dispatchEvent(new CustomEvent('openchamber:navigate', { detail: { view: 'chat' } }));
@@ -769,7 +769,7 @@ const SessionSidebarComponent: React.FC<SessionSidebarProps> = ({
         project={newWorktreeProject ?? undefined}
         guardDraftOpen={guardGuestPageLeave}
         onWorktreeCreated={(worktreePath) => {
-          useUIStore.getState().closeMainSurfaces();
+          useUIStore.getState().closeSurfacesBeforeSessionChange();
           if (mobileVariant) {
             setSessionSwitcherOpen(false);
           }

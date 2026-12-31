@@ -65,7 +65,7 @@ export function useRunWork(run: MultiRunSummary, laneNodes: readonly SessionNode
       return;
     }
     guardGuestPageLeave(() => {
-      useUIStore.getState().closeMainSurfaces();
+      useUIStore.getState().closeSurfacesBeforeSessionChange();
       useSessionUIStore.getState().setCurrentSession(fusionId, useGlobalSessionsStore.getState().entityById.get(fusionId)?.directory ?? null);
       onNavigate();
     });

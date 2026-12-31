@@ -1,4 +1,5 @@
 import { browserPanelWindowOpenTarget } from './browser-panel-security.mjs';
+export { configureChatGptEmbed } from './chatgpt-embed.mjs';
 
 const BROWSER_PANEL_POPUP_WEB_PREFERENCES = {
   sandbox: true,

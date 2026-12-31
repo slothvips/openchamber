@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { useI18n } from '@/lib/i18n';
 import { useDesktopRemoteHostActive } from '@/hooks/useDesktopRemoteHostActive';
 import { DesktopInstanceMenu } from '@/components/desktop/DesktopInstanceMenu';
+import { isDesktopShell } from '@/lib/desktop';
 import { TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 import { useUIStore } from '@/stores/useUIStore';
@@ -81,6 +82,7 @@ export function SidebarFooter({
   const { t } = useI18n();
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
   const isDesktopRemote = useDesktopRemoteHostActive();
+  const isChatGptPageOpen = useUIStore((state) => state.isChatGptPageOpen);
 
   if (!showRuntimeButtons && !showUpdateButton) {
     return null;
@@ -89,6 +91,23 @@ export function SidebarFooter({
   const updateLabel = isDesktopRemote ? t('sessions.sidebar.footer.actions.updateApp') : t('sessions.sidebar.footer.actions.update');
 
   return (
+    <>
+    {showRuntimeButtons && isDesktopShell() ? (
+      <div className="px-2.5 pt-2">
+        <button
+          type="button"
+          onClick={() => useUIStore.getState().setChatGptPageOpen(!isChatGptPageOpen)}
+          className={cn(
+            'flex h-7 w-full items-center gap-2 rounded-md px-2 text-start typography-ui-label text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground oc-control-focus outline-none',
+            isChatGptPageOpen && 'bg-interactive-selection text-interactive-selection-foreground hover:bg-interactive-selection hover:text-interactive-selection-foreground',
+          )}
+          aria-pressed={isChatGptPageOpen}
+        >
+          <Icon name="chat-1" className="size-4 shrink-0" />
+          <span className="truncate">ChatGPT</span>
+        </button>
+      </div>
+    ) : null}
     <div className="flex shrink-0 items-center justify-start gap-1 px-2.5 py-2">
       {showRuntimeButtons ? (
         <Tooltip>
@@ -105,5 +124,6 @@ export function SidebarFooter({
         <DesktopInstanceMenu className="ms-auto inline-flex h-6 min-w-0 max-w-[12rem] items-center gap-1.5 rounded-md px-2 text-muted-foreground hover:text-foreground oc-control-focus outline-none" />
       ) : null}
     </div>
+    </>
   );
 }

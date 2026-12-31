@@ -130,7 +130,7 @@ export function useWorktreeWork({ group, projectId, collapsed, onNavigate }: Arg
   const canNewChat = !spaceTakesNoNewSession && !unavailable;
 
   const prepare = (): void => {
-    useUIStore.getState().closeMainSurfaces();
+    useUIStore.getState().closeSurfacesBeforeSessionChange();
     if (projectId && projectId !== useProjectsStore.getState().activeProjectId) useProjectsStore.getState().setActiveProjectIdOnly(projectId);
     onNavigate();
   };

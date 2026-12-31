@@ -1,0 +1,40 @@
+import { applyBrowserPanelUserAgent, browserPanelUserAgentOptions } from './browser-panel-security.mjs';
+
+export const CHATGPT_PARTITION = 'persist:openchamber-chatgpt';
+const DEFAULT_CHATGPT_PROXY_URL = 'http://127.0.0.1:7897';
+
+export const chatGptProxyConfig = (env = {}) => {
+  const raw = env.OPENCHAMBER_CHATGPT_PROXY || env.https_proxy || env.HTTPS_PROXY || env.http_proxy || env.HTTP_PROXY || env.all_proxy || env.ALL_PROXY || DEFAULT_CHATGPT_PROXY_URL;
+  try {
+    const url = new URL(raw);
+    const socks = url.protocol === 'socks5:' || url.protocol === 'socks5h:' || url.protocol === 'socks4:' || url.protocol === 'socks4a:';
+    if (!socks && url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    const host = url.hostname.includes(':') ? `[${url.hostname}]` : url.hostname;
+    const port = url.port || (socks ? '1080' : '80');
+    return {
+      proxyRules: socks ? `socks5=${host}:${port}` : `http=${host}:${port};https=${host}:${port}`,
+      proxyBypassRules: '<local>;localhost;127.0.0.1;::1',
+    };
+  } catch {
+    return null;
+  }
+};
+
+export const configureChatGptEmbed = async ({ app, session, env = process.env, log }) => {
+  const chatGptSession = session.fromPartition(CHATGPT_PARTITION);
+  applyBrowserPanelUserAgent(chatGptSession, process.versions.electron, browserPanelUserAgentOptions(app));
+  chatGptSession.setPermissionRequestHandler((_contents, permission, callback) => {
+    callback(permission === 'clipboard-sanitized-write');
+  });
+  chatGptSession.setPermissionCheckHandler((_contents, permission) => permission === 'clipboard-sanitized-write');
+  chatGptSession.setDevicePermissionHandler(() => false);
+  const proxy = chatGptProxyConfig(env);
+  if (!proxy) return false;
+  try {
+    await chatGptSession.setProxy(proxy);
+    return true;
+  } catch (error) {
+    log?.warn?.('[chatgpt-embed] failed to apply proxy', error);
+    return false;
+  }
+};
