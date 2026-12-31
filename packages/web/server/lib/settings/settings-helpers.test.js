@@ -1138,6 +1138,23 @@ describe('settings registry gate', () => {
     const legacy = helpers.sanitizeSettingsUpdate({ selectionApprovalText: 'Keep this' });
     expect(helpers.formatSettingsResponse(JSON.parse(JSON.stringify(helpers.mergePersistedSettings({}, legacy)))).selectionApprovalText).toBe('Keep this');
   });
+  it('round-trips user-managed embedded web app entries and drops malformed ones', () => {
+    const helpers = createTestHelpers();
+    for (const apps of [[{ id: 'chatgpt', label: 'ChatGPT', url: 'https://chatgpt.com/' }], []]) {
+      const changes = helpers.sanitizeSettingsUpdate({ embeddedWebApps: apps });
+      const stored = helpers.mergePersistedSettings({ embeddedWebApps: [{ id: 'old', label: 'Old', url: 'https://old.example/' }] }, changes);
+      const response = helpers.formatSettingsResponse(JSON.parse(JSON.stringify(stored)));
+      expect(response.embeddedWebApps).toEqual(apps);
+    }
+    const sanitized = helpers.sanitizeSettingsUpdate({ embeddedWebApps: [
+      { id: 'ok', label: ' OK ', url: 'example.com' },
+      { id: 'bad id', label: 'Bad', url: 'https://example.com' },
+      { id: 'scheme', label: 'Bad', url: 'javascript:alert(1)' },
+      { id: 'ok', label: 'Duplicate', url: 'https://example.org' },
+    ] });
+    expect(sanitized).toEqual({ embeddedWebApps: [{ id: 'ok', label: 'OK', url: 'https://example.com/' }] });
+    expect(helpers.sanitizeSettingsUpdate({ embeddedWebApps: 'nope' })).not.toHaveProperty('embeddedWebApps');
+  });
   it('keeps the transcription prompt as typed, clears it, and refuses one over the cap', () => {
     const helpers = createTestHelpers();
     for (const text of ['Español e inglés.\nTérminos: 東京 ', '']) {
@@ -1186,6 +1203,7 @@ describe('settings registry gate', () => {
     stickyUserHeader: true, promptNavigatorEnabled: true, chatWidth: 'wider', wideChatLayoutEnabled: true, showSplitAssistantMessageActions: true, showToolFileIcons: true,
     selectionApprovalText: 'Agreed.',
     selectionQuickReplies: [{ icon: 'thumb-up', prompt: 'Agreed.' }],
+    embeddedWebApps: [{ id: 'chatgpt', label: 'ChatGPT', url: 'https://chatgpt.com/' }],
     codeBlockLineWrap: true, tableCellWrap: true, copyMessagesAsPlainText: true, imageExportTarget: 'both', showTurnChangedFiles: true, mcpSwitchRuntimeOnly: true, keepEarlierReplies: true, keepStepNotes: true, expandAllSteps: true, toolJsonViewMode: 'raw',
     timeFormatPreference: '24h', weekStartPreference: 'monday', messageStreamTransport: 'ws', diffLayoutPreference: 'inline', diffWrapLines: true, diffHideWhitespace: true, referencePreviewNewestFirst: true, referencePreviewCollapseDescription: false,
     gitChangesViewMode: 'tree', gitChangesViewModeExplicit: true, gitmojiEnabled: true, defaultFileViewerPreview: true, directoryShowHidden: true, filesViewShowGitignored: true,

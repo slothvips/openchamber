@@ -101,7 +101,7 @@ import {
   sanitizeHostRelayForStorage,
 } from './desktop-hosts-storage.mjs';
 import { createBrowserPanelAgentActions } from './browser-panel-agent-actions.mjs';
-import { createBrowserPanelWindowOpen, configureAiChatEmbeds } from './browser-panel-window-open.mjs';
+import { createBrowserPanelWindowOpen, configureAiChatEmbeds, configureEmbeddedWebAppSession, isEmbeddedWebAppPartition } from './browser-panel-window-open.mjs';
 import { createBrowserPanelChallenges } from './browser-panel-challenges.mjs';
 import { COMMANDS_SAFE_FOR_REMOTE, isSplashColor, parseTrayLocale, redactHostsConfigForRemote } from './remote-page-policy.mjs';
 import { connectDefaultSshInstanceAtStartup, resolveDefaultSshInstanceId } from './startup-ssh.mjs';
@@ -1001,7 +1001,7 @@ const guardAttachedWebviews = (contents) => {
     webPreferences.nodeIntegration = false;
     webPreferences.contextIsolation = true;
     const partition = String(webPreferences.partition || params?.partition || '');
-    if (BROWSING_PARTITIONS.includes(partition)) return;
+    if (BROWSING_PARTITIONS.includes(partition)) return; if (isEmbeddedWebAppPartition(partition)) { configureEmbeddedWebAppSession({ app, session, partition }); return; }
     const spaceId = spaceIdOfPreviewPartition(partition);
     if (spaceId) {
       applySpacePreviewProxy(spaceId).catch((error) => {

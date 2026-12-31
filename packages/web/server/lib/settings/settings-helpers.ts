@@ -14,7 +14,7 @@ import { sshHostSchema } from '../spaces/places/ssh-host.js';
 import { customProviderIconsSchema, customProviderLogosSchema, sanitizeCustomProviderIcons, sanitizeCustomProviderLogos } from './provider-appearance-settings.js';
 export { customProviderIcon } from './provider-appearance-settings.js';
 import { sanitizeChatActivitySettings } from './settings-chat-activity.js';
-import { sanitizeSelectionQuickReplies } from './settings-selection-quick-replies.js';
+import { sanitizeSelectionQuickReplies } from './settings-selection-quick-replies.js'; import { sanitizeEmbeddedWebApps } from './settings-embedded-web-apps.js';
 import { sanitizeOutboundProxySettings } from './settings-outbound-proxy.js';
 import { sanitizeDictationSettings } from './settings-dictation.js';
 import { sanitizeChatEnumSettings, type ChatEnumSettings } from './settings-chat-enums.js';
@@ -196,7 +196,7 @@ export type SanitizedSettings = Partial<Record<BooleanSettingsKey, boolean>>
     sidebarSections?: SidebarSection[];
     sidebarPinLists?: { id: string; name: string }[];
     draftStarters?: { type: 'command' | 'skill'; name: string }[];
-    selectionQuickReplies?: { icon: string; prompt: string }[];
+    selectionQuickReplies?: { icon: string; prompt: string }[]; embeddedWebApps?: { id: string; label: string; url: string }[];
     fileTreeSide?: 'left' | 'right';
     notificationMode?: 'always' | 'hidden-only';
     notificationTemplates?: object;
@@ -603,7 +603,7 @@ export const createSettingsHelpers = (dependencies: SettingsHelpersDependencies)
     if (isBoolean(candidate.draftStartersScheduleTaskAdded)) {
       result.draftStartersScheduleTaskAdded = candidate.draftStartersScheduleTaskAdded;
     }
-    sanitizeSelectionQuickReplies(candidate, result);
+    sanitizeSelectionQuickReplies(candidate, result); sanitizeEmbeddedWebApps(candidate, result);
 
     if (isString(candidate.uiFont) && candidate.uiFont.length > 0) {
       result.uiFont = candidate.uiFont;

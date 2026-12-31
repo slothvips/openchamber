@@ -491,6 +491,7 @@ const uiStorePersistOptions = {
     copyMessagesAsPlainText: state.copyMessagesAsPlainText,
     imageExportTarget: state.imageExportTarget,
     selectionQuickReplies: state.selectionQuickReplies,
+    embeddedWebApps: state.embeddedWebApps,
     showToolFileIcons: state.showToolFileIcons,
     showTurnChangedFiles: state.showTurnChangedFiles,
     keepEarlierReplies: state.keepEarlierReplies,

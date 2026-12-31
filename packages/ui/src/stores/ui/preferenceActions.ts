@@ -78,6 +78,7 @@ export const createPreferenceActions: UIStoreSlice<
   | 'setCodeBlockLineWrap'
   | 'setTableCellWrap'
   | 'setSelectionQuickReplies'
+  | 'setEmbeddedWebApps'
   | 'setCopyMessagesAsPlainText'
   | 'setImageExportTarget'
   | 'setShowToolFileIcons'
@@ -412,6 +413,15 @@ export const createPreferenceActions: UIStoreSlice<
 
   setSelectionQuickReplies: (value) => {
     set({ selectionQuickReplies: value });
+  },
+
+  setEmbeddedWebApps: (value) => {
+    set((state) => ({
+      embeddedWebApps: value,
+      activeEmbeddedWebAppId: state.activeEmbeddedWebAppId && value.some((entry) => entry.id === state.activeEmbeddedWebAppId)
+        ? state.activeEmbeddedWebAppId
+        : null,
+    }));
   },
 
   setCopyMessagesAsPlainText: (value) => {

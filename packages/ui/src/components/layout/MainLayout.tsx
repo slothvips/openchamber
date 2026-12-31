@@ -118,8 +118,7 @@ export const MainLayout: React.FC = () => {
     const isUsageStatsPageOpen = useUIStore((state) => state.isUsageStatsPageOpen);
     const isSourceBoardOpen = useUIStore((state) => state.isSourceBoardOpen);
     const isOverviewOpen = useUIStore((state) => state.isOverviewOpen);
-    const isChatGptPageOpen = useUIStore((state) => state.isChatGptPageOpen);
-    const isDeepSeekPageOpen = useUIStore((state) => state.isDeepSeekPageOpen);
+    const activeEmbeddedWebAppId = useUIStore((state) => state.activeEmbeddedWebAppId);
     const worktreesPageProjectId = useUIStore((state) => state.worktreesPageProjectId);
     const isSpacesPageOpen = useUIStore((state) => state.isolatedSpacesEnabled && state.spacesPageProjectId !== null);
     const isCommandPaletteOpen = useUIStore((state) => state.isCommandPaletteOpen);
@@ -143,7 +142,7 @@ export const MainLayout: React.FC = () => {
     useContextWindowOwner();
     const contextPanelDetached = useContextWindowStore((state) => state.detached);
     const railAtBottom = useUIStore((state) => railDockOf(state.contextSurfaceZones) === 'bottom');
-    const isSurfacePageOpen = isScheduledTasksPageOpen || isArchivePageOpen || isIntegrationsCatalogOpen || isUsageStatsPageOpen || isChatGptPageOpen || isDeepSeekPageOpen || isSourceBoardOpen || isOverviewOpen || Boolean(worktreesPageProjectId) || isSpacesPageOpen || isRunOverviewOpen || Boolean(guestPage);
+    const isSurfacePageOpen = isScheduledTasksPageOpen || isArchivePageOpen || isIntegrationsCatalogOpen || isUsageStatsPageOpen || Boolean(activeEmbeddedWebAppId) || isSourceBoardOpen || isOverviewOpen || Boolean(worktreesPageProjectId) || isSpacesPageOpen || isRunOverviewOpen || Boolean(guestPage);
     const mainRef = React.useRef<HTMLElement | null>(null);
     const pinChatWidth = usePinWidthThroughLayoutAnimation();
     const layoutAnimationMs = useLayoutAnimationMs();

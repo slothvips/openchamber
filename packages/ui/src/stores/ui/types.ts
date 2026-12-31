@@ -14,6 +14,7 @@ import type { WorkStatusPanelSectionId } from '@/components/chat/work-status/sec
 import type { CommentLocationRequest } from '@/lib/commentLocation';
 import type { UpstreamKey } from '@/lib/locations/location';
 import type { SelectionQuickReply } from '@/lib/selectionQuickReplies';
+import type { EmbeddedWebApp } from '@/lib/embeddedWebApps';
 import type { StateCreator } from 'zustand';
 import type { SharedContextPanels } from './sharedPanels';
 
@@ -180,8 +181,7 @@ export interface UIStore {
   isIntegrationsCatalogOpen: boolean;
   archivePageOpenCount: number;
   isUsageStatsPageOpen: boolean;
-  isChatGptPageOpen: boolean;
-  isDeepSeekPageOpen: boolean;
+  activeEmbeddedWebAppId: string | null;
   isSourceBoardOpen: boolean;
   isOverviewOpen: boolean;
   openGuestPageId: string | null;
@@ -370,6 +370,7 @@ export interface UIStore {
   copyMessagesAsPlainText: boolean;
   imageExportTarget: ImageExportTarget;
   selectionQuickReplies: SelectionQuickReply[];
+  embeddedWebApps: EmbeddedWebApp[];
   showToolFileIcons: boolean;
   showTurnChangedFiles: boolean;
   keepEarlierReplies: boolean;
@@ -481,8 +482,7 @@ export interface UIStore {
   setArchivePageOpen: (open: boolean) => void;
   setIntegrationsCatalogOpen: (open: boolean) => void;
   setUsageStatsPageOpen: (open: boolean) => void;
-  setChatGptPageOpen: (open: boolean) => void;
-  setDeepSeekPageOpen: (open: boolean) => void;
+  setActiveEmbeddedWebApp: (id: string | null) => void;
   setSourceBoardOpen: (open: boolean) => void;
   setOverviewOpen: (open: boolean) => void;
   setOpenGuestPage: (id: string | null) => void;
@@ -676,6 +676,7 @@ export interface UIStore {
   setCopyMessagesAsPlainText: (value: boolean) => void;
   setImageExportTarget: (value: ImageExportTarget) => void;
   setSelectionQuickReplies: (value: SelectionQuickReply[]) => void;
+  setEmbeddedWebApps: (value: EmbeddedWebApp[]) => void;
   setShowToolFileIcons: (value: boolean) => void;
   setShowTurnChangedFiles: (value: boolean) => void;
   setKeepEarlierReplies: (value: boolean) => void;

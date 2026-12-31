@@ -547,6 +547,9 @@
     "selectionQuickReplies": {
       "scope": "profile"
     },
+    "embeddedWebApps": {
+      "scope": "profile"
+    },
     "keepEarlierReplies": {
       "scope": "profile"
     },

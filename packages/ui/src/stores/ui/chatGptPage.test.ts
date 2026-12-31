@@ -4,14 +4,14 @@ import { useUIStore } from '@/stores/useUIStore';
 const store = () => useUIStore.getState();
 
 beforeEach(() => {
-  useUIStore.setState({ isChatGptPageOpen: false, isDeepSeekPageOpen: false, isUsageStatsPageOpen: false, isArchivePageOpen: false, isOverviewOpen: false });
+  useUIStore.setState({ activeEmbeddedWebAppId: null, isUsageStatsPageOpen: false, isArchivePageOpen: false, isOverviewOpen: false });
 });
 
-describe('ChatGPT page navigation', () => {
+describe('embedded web app navigation', () => {
   test('closes when a session is selected', () => {
-    store().setChatGptPageOpen(true);
+    store().setActiveEmbeddedWebApp('chatgpt');
     store().closeSurfacesBeforeSessionChange();
-    expect(store().isChatGptPageOpen).toBe(false);
+    expect(store().activeEmbeddedWebAppId).toBeNull();
   });
 
   test('closes other main surfaces when a session is selected', () => {
@@ -21,23 +21,34 @@ describe('ChatGPT page navigation', () => {
   });
 
   test('still closes itself explicitly', () => {
-    store().setChatGptPageOpen(true);
+    store().setActiveEmbeddedWebApp('deepseek');
     store().closeMainSurfaces();
-    expect(store().isChatGptPageOpen).toBe(false);
-  });
-});
-
-describe('DeepSeek page navigation', () => {
-  test('closes when a session is selected', () => {
-    store().setDeepSeekPageOpen(true);
-    store().closeSurfacesBeforeSessionChange();
-    expect(store().isDeepSeekPageOpen).toBe(false);
+    expect(store().activeEmbeddedWebAppId).toBeNull();
   });
 
-  test('replaces the other embedded chat page', () => {
-    store().setChatGptPageOpen(true);
-    store().setDeepSeekPageOpen(true);
-    expect(store().isChatGptPageOpen).toBe(false);
-    expect(store().isDeepSeekPageOpen).toBe(true);
+  test('replaces the other embedded web app', () => {
+    store().setActiveEmbeddedWebApp('chatgpt');
+    store().setActiveEmbeddedWebApp('deepseek');
+    expect(store().activeEmbeddedWebAppId).toBe('deepseek');
+  });
+
+  test('closes the active app when its entry is deleted', () => {
+    store().setActiveEmbeddedWebApp('custom');
+    store().setEmbeddedWebApps([{ id: 'chatgpt', label: 'ChatGPT', url: 'https://chatgpt.com/' }]);
+    expect(store().activeEmbeddedWebAppId).toBeNull();
+    expect(store().embeddedWebApps).toHaveLength(1);
+  });
+
+  test('keeps the active app when unrelated entries change', () => {
+    store().setEmbeddedWebApps([
+      { id: 'chatgpt', label: 'ChatGPT', url: 'https://chatgpt.com/' },
+      { id: 'custom', label: 'Example', url: 'https://example.com/' },
+    ]);
+    store().setActiveEmbeddedWebApp('custom');
+    store().setEmbeddedWebApps([
+      { id: 'chatgpt', label: 'ChatGPT', url: 'https://chatgpt.com/' },
+      { id: 'custom', label: 'Example', url: 'https://example.com/' },
+    ]);
+    expect(store().activeEmbeddedWebAppId).toBe('custom');
   });
 });

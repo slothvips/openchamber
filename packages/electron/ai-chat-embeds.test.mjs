@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHATGPT_PARTITION, DEEPSEEK_PARTITION, chatGptProxyConfig, configureAiChatEmbeds } from './ai-chat-embeds.mjs';
+import { CHATGPT_PARTITION, DEEPSEEK_PARTITION, chatGptProxyConfig, configureAiChatEmbeds, configureEmbeddedWebAppSession, isEmbeddedWebAppPartition } from './ai-chat-embeds.mjs';
 
 test('resolves env proxies and falls back to the local mixed port', () => {
   assert.equal(chatGptProxyConfig({ https_proxy: 'http://127.0.0.1:7897' }).proxyRules, 'http=127.0.0.1:7897;https=127.0.0.1:7897');
@@ -62,3 +62,18 @@ test('logs proxy failures without throwing', async () => {
   assert.equal(applied, false);
   assert.equal(warnings.length, 1);
 });
+
+test('accepts only embedded web app partitions and hardens custom ones on demand', () => {
+  assert.equal(isEmbeddedWebAppPartition('persist:openchamber-webapp-kimi'), true);
+  assert.equal(isEmbeddedWebAppPartition('persist:openchamber-browser'), false);
+  assert.equal(isEmbeddedWebAppPartition('persist:openchamber-webapp-bad id'), false);
+  const { calls, session } = createSessionHarness();
+  expectConfig(calls, session);
+});
+
+function expectConfig(calls, session) {
+  const configured = configureEmbeddedWebAppSession({ app: { getName: () => 'OpenChamber' }, session, partition: 'persist:openchamber-webapp-kimi' });
+  assert.equal(configured, true);
+  assert.ok(calls.some((call) => call.partition === 'persist:openchamber-webapp-kimi' && call.op === 'userAgent'));
+  assert.equal(calls.some((call) => call.op === 'proxy'), false);
+}

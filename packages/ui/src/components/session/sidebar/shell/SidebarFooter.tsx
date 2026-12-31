@@ -6,7 +6,8 @@ import { useI18n } from '@/lib/i18n';
 import { useDesktopRemoteHostActive } from '@/hooks/useDesktopRemoteHostActive';
 import { DesktopInstanceMenu } from '@/components/desktop/DesktopInstanceMenu';
 import { isDesktopShell } from '@/lib/desktop';
-import { ChatGptBrandIcon, DeepSeekBrandIcon } from '@/components/webApps/AiChatIcons';
+import { WebAppIcon } from '@/components/webApps/WebAppIcon';
+import { WebAppManagerDialog } from '@/components/webApps/WebAppManagerDialog';
 import { TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 import { useUIStore } from '@/stores/useUIStore';
@@ -83,8 +84,9 @@ export function SidebarFooter({
   const { t } = useI18n();
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
   const isDesktopRemote = useDesktopRemoteHostActive();
-  const isChatGptPageOpen = useUIStore((state) => state.isChatGptPageOpen);
-  const isDeepSeekPageOpen = useUIStore((state) => state.isDeepSeekPageOpen);
+  const embeddedWebApps = useUIStore((state) => state.embeddedWebApps);
+  const activeEmbeddedWebAppId = useUIStore((state) => state.activeEmbeddedWebAppId);
+  const [managerOpen, setManagerOpen] = React.useState(false);
 
   if (!showRuntimeButtons && !showUpdateButton) {
     return null;
@@ -95,27 +97,36 @@ export function SidebarFooter({
   return (
     <>
     {showRuntimeButtons && isDesktopShell() ? (
-      <div className="flex flex-col gap-0.5 px-2.5 pt-2">
-        {[
-          { label: 'ChatGPT', icon: ChatGptBrandIcon, active: isChatGptPageOpen, toggle: () => useUIStore.getState().setChatGptPageOpen(!isChatGptPageOpen) },
-          { label: 'DeepSeek', icon: DeepSeekBrandIcon, active: isDeepSeekPageOpen, toggle: () => useUIStore.getState().setDeepSeekPageOpen(!isDeepSeekPageOpen) },
-        ].map((entry) => (
-          <button
-            key={entry.label}
-            type="button"
-            onClick={entry.toggle}
-            className={cn(
-              'flex h-7 w-full items-center gap-2 rounded-md px-2 text-start typography-ui-label text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground oc-control-focus outline-none',
-              entry.active && 'bg-interactive-selection text-interactive-selection-foreground hover:bg-interactive-selection hover:text-interactive-selection-foreground',
-            )}
-            aria-pressed={entry.active}
-          >
-            <entry.icon className="size-4 shrink-0" />
-            <span className="truncate">{entry.label}</span>
-          </button>
-        ))}
+      <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto px-2.5 pt-2">
+        {embeddedWebApps.map((entry) => {
+          const active = activeEmbeddedWebAppId === entry.id;
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => useUIStore.getState().setActiveEmbeddedWebApp(active ? null : entry.id)}
+              className={cn(
+                'flex h-7 w-full shrink-0 items-center gap-2 rounded-md px-2 text-start typography-ui-label text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground oc-control-focus outline-none',
+                active && 'bg-interactive-selection text-interactive-selection-foreground hover:bg-interactive-selection hover:text-interactive-selection-foreground',
+              )}
+              aria-pressed={active}
+            >
+              <WebAppIcon app={entry} className="size-4 shrink-0" />
+              <span className="truncate">{entry.label}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setManagerOpen(true)}
+          className="flex h-7 w-full shrink-0 items-center gap-2 rounded-md px-2 text-start typography-ui-label text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground oc-control-focus outline-none"
+        >
+          <Icon name="add" className="size-4 shrink-0" />
+          <span className="truncate">管理入口</span>
+        </button>
       </div>
     ) : null}
+    {showRuntimeButtons && isDesktopShell() ? <WebAppManagerDialog open={managerOpen} onOpenChange={setManagerOpen} /> : null}
     <div className="flex shrink-0 items-center justify-start gap-1 px-2.5 py-2">
       {showRuntimeButtons ? (
         <Tooltip>

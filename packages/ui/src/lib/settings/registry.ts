@@ -10,6 +10,7 @@ import { useI18nStore } from '@/lib/i18n/store';
 import { machineIcon, machineIconBinding } from '@/lib/locations/machine-icons';
 import { isInputHistoryLimit, isInputHistoryScope, type InputHistoryScope } from '@/lib/inputHistoryScope';
 import { selectionQuickRepliesFromApprovalText, selectionQuickRepliesSchema, type SelectionQuickReply } from '@/lib/selectionQuickReplies';
+import { embeddedWebAppsSchema, type EmbeddedWebApp } from '@/lib/embeddedWebApps';
 import { LIVE_BROWSER_TABS_MAX, LIVE_BROWSER_TABS_MIN } from '@/lib/browser/liveTabs';
 import { normalizeMobileKeyboardMode } from '@/lib/mobileKeyboardMode';
 import { isTerminalShell } from '@/lib/terminalShell';
@@ -397,6 +398,7 @@ export const SETTINGS_REGISTRY = {
   imageExportTarget: field({ scope: 'profile', parse: parseImageExportTarget, ui: uiStore('imageExportTarget', (v) => useUIStore.getState().setImageExportTarget(v)) }),
   selectionApprovalText: field({ scope: 'profile', parse: parseTextUpTo(1000) }),
   selectionQuickReplies: field<SelectionQuickReply[]>({ scope: 'profile', parse: parseSelectionQuickReplies, ui: uiStore('selectionQuickReplies', (v) => useUIStore.getState().setSelectionQuickReplies(v)) }),
+  embeddedWebApps: field<EmbeddedWebApp[]>({ scope: 'profile', parse: fromSchema(embeddedWebAppsSchema), ui: uiStore('embeddedWebApps', (v) => useUIStore.getState().setEmbeddedWebApps(v)) }),
   keepEarlierReplies: field({ scope: 'profile', parse: parseKeepEarlierReplies, ui: uiStore('keepEarlierReplies', (v) => useUIStore.getState().setKeepEarlierReplies(v)) }),
   keepStepNotes: field({ scope: 'profile', parse: parseBoolean, ui: uiStore('keepStepNotes', (v) => useUIStore.getState().setKeepStepNotes(v)) }),
   expandAllSteps: field({ scope: 'profile', parse: parseBoolean, ui: uiStore('expandAllSteps', (v) => useUIStore.getState().setExpandAllSteps(v)) }),

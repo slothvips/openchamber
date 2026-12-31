@@ -3,6 +3,7 @@ import { applyBrowserPanelUserAgent, browserPanelUserAgentOptions } from './brow
 export const CHATGPT_PARTITION = 'persist:openchamber-chatgpt';
 export const DEEPSEEK_PARTITION = 'persist:openchamber-deepseek';
 const DEFAULT_CHATGPT_PROXY_URL = 'http://127.0.0.1:7897';
+const CUSTOM_WEB_APP_PARTITION_PATTERN = /^persist:openchamber-webapp-[A-Za-z0-9_-]{1,64}$/;
 
 export const chatGptProxyConfig = (env = {}) => {
   const raw = env.OPENCHAMBER_CHATGPT_PROXY || env.https_proxy || env.HTTPS_PROXY || env.http_proxy || env.HTTP_PROXY || env.all_proxy || env.ALL_PROXY || DEFAULT_CHATGPT_PROXY_URL;
@@ -31,10 +32,20 @@ const hardenEmbeddedSession = ({ app, partitionSession, preferChinese = false })
   partitionSession.setDevicePermissionHandler(() => false);
 };
 
+export const isEmbeddedWebAppPartition = (partition) => (
+  partition === CHATGPT_PARTITION || partition === DEEPSEEK_PARTITION || CUSTOM_WEB_APP_PARTITION_PATTERN.test(partition)
+);
+
+export const configureEmbeddedWebAppSession = ({ app, session, partition }) => {
+  if (!isEmbeddedWebAppPartition(partition)) return false;
+  hardenEmbeddedSession({ app, partitionSession: session.fromPartition(partition), preferChinese: partition === DEEPSEEK_PARTITION });
+  return true;
+};
+
 export const configureAiChatEmbeds = async ({ app, session, env = process.env, log }) => {
+  configureEmbeddedWebAppSession({ app, session, partition: CHATGPT_PARTITION });
+  configureEmbeddedWebAppSession({ app, session, partition: DEEPSEEK_PARTITION });
   const chatGptSession = session.fromPartition(CHATGPT_PARTITION);
-  hardenEmbeddedSession({ app, partitionSession: chatGptSession });
-  hardenEmbeddedSession({ app, partitionSession: session.fromPartition(DEEPSEEK_PARTITION), preferChinese: true });
   const proxy = chatGptProxyConfig(env);
   if (!proxy) return false;
   try {
