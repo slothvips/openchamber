@@ -236,7 +236,6 @@ export const MainLayout: React.FC = () => {
                                             )}
                                             <OnDemand needed={isSourceBoardOpen} load={loadSourceBoardView} onFailure={closeMainSurfaces} />
                                             <ErrorBoundary><OnDemand needed={isOverviewOpen} load={loadOverviewView} onFailure={closeMainSurfaces} /></ErrorBoundary>
-                                            <EmbeddedWebApps />
                                             <ErrorBoundary><OnDemand needed={Boolean(worktreesPageProjectId)} load={loadWorktreesView} onFailure={closeMainSurfaces} /></ErrorBoundary>
                                             {isSpacesPageOpen ? <ErrorBoundary><OnDemand needed load={loadSpacesView} onFailure={closeMainSurfaces} /></ErrorBoundary> : null}
                                             {guestPage && <div className="absolute inset-0 z-10 bg-background">
@@ -269,6 +268,7 @@ export const MainLayout: React.FC = () => {
                             </div>
                             <ErrorBoundary><GuestHosts /></ErrorBoundary>
                         </div>
+                        <EmbeddedWebApps />
                     </div>
                 </div>
 

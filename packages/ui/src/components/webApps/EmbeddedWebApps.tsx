@@ -18,7 +18,7 @@ const EmbeddedWebApp: React.FC<{ app: EmbeddedApp; open: boolean; onClose: () =>
 
   return (
     <div
-      className={open ? 'absolute inset-0 z-10 flex flex-col bg-background' : 'hidden'}
+      className={open ? 'absolute inset-0 z-20 flex flex-col bg-background' : 'hidden'}
       data-embedded-app={app.id}
       aria-hidden={!open}
     >
