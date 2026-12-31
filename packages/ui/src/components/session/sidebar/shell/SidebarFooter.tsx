@@ -6,6 +6,7 @@ import { useI18n } from '@/lib/i18n';
 import { useDesktopRemoteHostActive } from '@/hooks/useDesktopRemoteHostActive';
 import { DesktopInstanceMenu } from '@/components/desktop/DesktopInstanceMenu';
 import { isDesktopShell } from '@/lib/desktop';
+import { ChatGptBrandIcon, DeepSeekBrandIcon } from '@/components/webApps/AiChatIcons';
 import { TooltipLabelWithShortcut } from '@/components/ui/action-toolbar';
 import { formatShortcutForDisplay, getEffectiveShortcutCombo } from '@/lib/shortcuts';
 import { useUIStore } from '@/stores/useUIStore';
@@ -96,8 +97,8 @@ export function SidebarFooter({
     {showRuntimeButtons && isDesktopShell() ? (
       <div className="flex flex-col gap-0.5 px-2.5 pt-2">
         {[
-          { label: 'ChatGPT', icon: 'chat-1' as const, active: isChatGptPageOpen, toggle: () => useUIStore.getState().setChatGptPageOpen(!isChatGptPageOpen) },
-          { label: 'DeepSeek', icon: 'brain-ai-3' as const, active: isDeepSeekPageOpen, toggle: () => useUIStore.getState().setDeepSeekPageOpen(!isDeepSeekPageOpen) },
+          { label: 'ChatGPT', icon: ChatGptBrandIcon, active: isChatGptPageOpen, toggle: () => useUIStore.getState().setChatGptPageOpen(!isChatGptPageOpen) },
+          { label: 'DeepSeek', icon: DeepSeekBrandIcon, active: isDeepSeekPageOpen, toggle: () => useUIStore.getState().setDeepSeekPageOpen(!isDeepSeekPageOpen) },
         ].map((entry) => (
           <button
             key={entry.label}
@@ -109,7 +110,7 @@ export function SidebarFooter({
             )}
             aria-pressed={entry.active}
           >
-            <Icon name={entry.icon} className="size-4 shrink-0" />
+            <entry.icon className="size-4 shrink-0" />
             <span className="truncate">{entry.label}</span>
           </button>
         ))}

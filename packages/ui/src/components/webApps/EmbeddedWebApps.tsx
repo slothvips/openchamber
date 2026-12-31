@@ -1,13 +1,13 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
-import type { IconName } from '@/components/icon/icons';
+import { ChatGptBrandIcon, DeepSeekBrandIcon } from './AiChatIcons';
 import { Button } from '@/components/ui/button';
 import { useUIStore } from '@/stores/useUIStore';
 
-type EmbeddedApp = { id: string; title: string; url: string; partition: string; icon: IconName };
+type EmbeddedApp = { id: string; title: string; url: string; partition: string; icon: React.ComponentType<{ className?: string }> };
 
-const CHATGPT_APP: EmbeddedApp = { id: 'chatgpt', title: 'ChatGPT', url: 'https://chatgpt.com/', partition: 'persist:openchamber-chatgpt', icon: 'chat-1' };
-const DEEPSEEK_APP: EmbeddedApp = { id: 'deepseek', title: 'DeepSeek', url: 'https://chat.deepseek.com/', partition: 'persist:openchamber-deepseek', icon: 'brain-ai-3' };
+const CHATGPT_APP: EmbeddedApp = { id: 'chatgpt', title: 'ChatGPT', url: 'https://chatgpt.com/', partition: 'persist:openchamber-chatgpt', icon: ChatGptBrandIcon };
+const DEEPSEEK_APP: EmbeddedApp = { id: 'deepseek', title: 'DeepSeek', url: 'https://chat.deepseek.com/', partition: 'persist:openchamber-deepseek', icon: DeepSeekBrandIcon };
 
 const EmbeddedWebApp: React.FC<{ app: EmbeddedApp; open: boolean; onClose: () => void }> = ({ app, open, onClose }) => {
   const armedRef = React.useRef(false);
@@ -23,7 +23,7 @@ const EmbeddedWebApp: React.FC<{ app: EmbeddedApp; open: boolean; onClose: () =>
       aria-hidden={!open}
     >
       <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border/60 px-3">
-        <Icon name={app.icon} className="size-4 text-muted-foreground" />
+        <app.icon className="size-4 text-muted-foreground" />
         <span className="typography-ui-label text-foreground">{app.title}</span>
         <div className="ms-auto flex items-center gap-1">
           <Button
