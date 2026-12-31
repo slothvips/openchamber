@@ -1160,6 +1160,22 @@ describe('settings registry gate', () => {
     ] });
     expect(helpers.sanitizeSettingsUpdate({ embeddedWebApps: 'nope' })).not.toHaveProperty('embeddedWebApps');
   });
+  it('round-trips saved embedded web app proxies and drops malformed entries', () => {
+    const helpers = createTestHelpers();
+    const changes = helpers.sanitizeSettingsUpdate({ embeddedWebAppProxyProfiles: [{ id: 'clash', label: ' Clash ', url: '127.0.0.1:7897' }] });
+    const stored = helpers.mergePersistedSettings({ embeddedWebAppProxyProfiles: [{ id: 'old', label: 'Old', url: 'http://old.example:8080/' }] }, changes);
+    expect(helpers.formatSettingsResponse(JSON.parse(JSON.stringify(stored))).embeddedWebAppProxyProfiles)
+      .toEqual([{ id: 'clash', label: 'Clash', url: 'http://127.0.0.1:7897/' }]);
+    const sanitized = helpers.sanitizeSettingsUpdate({ embeddedWebAppProxyProfiles: [
+      { id: 'ok', label: 'OK', url: 'socks5://127.0.0.1:1080' },
+      { id: 'dup-url', label: 'Dup url', url: 'socks5://127.0.0.1:1080' },
+      { id: 'ok', label: 'Dup id', url: 'http://127.0.0.1:7898' },
+      { id: 'bad', label: 'Bad', url: 'ftp://example.com' },
+      { id: 'bad id', label: 'Bad', url: 'http://127.0.0.1:8080' },
+    ] });
+    expect(sanitized).toEqual({ embeddedWebAppProxyProfiles: [{ id: 'ok', label: 'OK', url: 'socks5://127.0.0.1:1080' }] });
+    expect(helpers.sanitizeSettingsUpdate({ embeddedWebAppProxyProfiles: 'nope' })).not.toHaveProperty('embeddedWebAppProxyProfiles');
+  });
   it('keeps the transcription prompt as typed, clears it, and refuses one over the cap', () => {
     const helpers = createTestHelpers();
     for (const text of ['Español e inglés.\nTérminos: 東京 ', '']) {
@@ -1209,6 +1225,7 @@ describe('settings registry gate', () => {
     selectionApprovalText: 'Agreed.',
     selectionQuickReplies: [{ icon: 'thumb-up', prompt: 'Agreed.' }],
     embeddedWebApps: [{ id: 'chatgpt', label: 'ChatGPT', url: 'https://chatgpt.com/' }],
+    embeddedWebAppProxyProfiles: [{ id: 'clash', label: 'Clash', url: 'http://127.0.0.1:7897/' }],
     codeBlockLineWrap: true, tableCellWrap: true, copyMessagesAsPlainText: true, imageExportTarget: 'both', showTurnChangedFiles: true, mcpSwitchRuntimeOnly: true, keepEarlierReplies: true, keepStepNotes: true, expandAllSteps: true, toolJsonViewMode: 'raw',
     timeFormatPreference: '24h', weekStartPreference: 'monday', messageStreamTransport: 'ws', diffLayoutPreference: 'inline', diffWrapLines: true, diffHideWhitespace: true, referencePreviewNewestFirst: true, referencePreviewCollapseDescription: false,
     gitChangesViewMode: 'tree', gitChangesViewModeExplicit: true, gitmojiEnabled: true, defaultFileViewerPreview: true, directoryShowHidden: true, filesViewShowGitignored: true,

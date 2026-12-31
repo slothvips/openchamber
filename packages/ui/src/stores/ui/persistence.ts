@@ -492,6 +492,7 @@ const uiStorePersistOptions = {
     imageExportTarget: state.imageExportTarget,
     selectionQuickReplies: state.selectionQuickReplies,
     embeddedWebApps: state.embeddedWebApps,
+    embeddedWebAppProxyProfiles: state.embeddedWebAppProxyProfiles,
     showToolFileIcons: state.showToolFileIcons,
     showTurnChangedFiles: state.showTurnChangedFiles,
     keepEarlierReplies: state.keepEarlierReplies,

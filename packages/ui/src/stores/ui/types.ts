@@ -14,7 +14,7 @@ import type { WorkStatusPanelSectionId } from '@/components/chat/work-status/sec
 import type { CommentLocationRequest } from '@/lib/commentLocation';
 import type { UpstreamKey } from '@/lib/locations/location';
 import type { SelectionQuickReply } from '@/lib/selectionQuickReplies';
-import type { EmbeddedWebApp } from '@/lib/embeddedWebApps';
+import type { EmbeddedWebApp, EmbeddedWebAppProxyProfile } from '@/lib/embeddedWebApps';
 import type { StateCreator } from 'zustand';
 import type { SharedContextPanels } from './sharedPanels';
 
@@ -371,6 +371,7 @@ export interface UIStore {
   imageExportTarget: ImageExportTarget;
   selectionQuickReplies: SelectionQuickReply[];
   embeddedWebApps: EmbeddedWebApp[];
+  embeddedWebAppProxyProfiles: EmbeddedWebAppProxyProfile[];
   showToolFileIcons: boolean;
   showTurnChangedFiles: boolean;
   keepEarlierReplies: boolean;
@@ -677,6 +678,7 @@ export interface UIStore {
   setImageExportTarget: (value: ImageExportTarget) => void;
   setSelectionQuickReplies: (value: SelectionQuickReply[]) => void;
   setEmbeddedWebApps: (value: EmbeddedWebApp[]) => void;
+  setEmbeddedWebAppProxyProfiles: (value: EmbeddedWebAppProxyProfile[]) => void;
   setShowToolFileIcons: (value: boolean) => void;
   setShowTurnChangedFiles: (value: boolean) => void;
   setKeepEarlierReplies: (value: boolean) => void;

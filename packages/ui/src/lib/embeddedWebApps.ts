@@ -2,8 +2,6 @@ import { z } from 'zod';
 
 export type EmbeddedWebAppProxyMode = 'system' | 'direct' | 'custom';
 
-export const isEmbeddedWebAppProxyMode = (value: string): value is EmbeddedWebAppProxyMode => value === 'system' || value === 'direct' || value === 'custom';
-
 export type EmbeddedWebAppProxy = {
   mode: EmbeddedWebAppProxyMode;
   url?: string;
@@ -16,8 +14,16 @@ export type EmbeddedWebApp = {
   proxy?: EmbeddedWebAppProxy;
 };
 
+export type EmbeddedWebAppProxyProfile = {
+  id: string;
+  label: string;
+  url: string;
+};
+
 export const EMBEDDED_WEB_APPS_MAX = 12;
 export const EMBEDDED_WEB_APP_LABEL_MAX = 40;
+export const EMBEDDED_WEB_APP_PROXY_PROFILES_MAX = 20;
+export const EMBEDDED_WEB_APP_PROXY_LABEL_MAX = 40;
 const EMBEDDED_WEB_APP_URL_MAX = 2048;
 const EMBEDDED_WEB_APP_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -40,6 +46,10 @@ export const normalizeEmbeddedWebAppProxyUrl = (raw: string): string | null => {
 export const DEFAULT_EMBEDDED_WEB_APPS: readonly EmbeddedWebApp[] = [
   { id: 'chatgpt', label: 'ChatGPT', url: 'https://chatgpt.com/' },
   { id: 'deepseek', label: 'DeepSeek', url: 'https://chat.deepseek.com/' },
+];
+
+export const DEFAULT_EMBEDDED_WEB_APP_PROXY_PROFILES: readonly EmbeddedWebAppProxyProfile[] = [
+  { id: 'local-7897', label: '本地代理 7897', url: DEFAULT_CHATGPT_PROXY_URL },
 ];
 
 export const normalizeEmbeddedWebAppUrl = (raw: string): string | null => {
@@ -85,7 +95,38 @@ export const embeddedWebAppsSchema = z.array(z.unknown()).transform((entries) =>
   return result;
 });
 
+const embeddedWebAppProxyProfileSchema = z.object({
+  id: z.string().trim().regex(EMBEDDED_WEB_APP_ID_PATTERN),
+  label: z.string().trim().min(1).max(EMBEDDED_WEB_APP_PROXY_LABEL_MAX),
+  url: proxyUrlSchema,
+});
+
+export const embeddedWebAppProxyProfilesSchema = z.array(z.unknown()).transform((entries) => {
+  const seenIds = new Set<string>();
+  const seenUrls = new Set<string>();
+  const result: EmbeddedWebAppProxyProfile[] = [];
+  for (const entry of entries) {
+    const parsed = embeddedWebAppProxyProfileSchema.safeParse(entry);
+    if (!parsed.success || seenIds.has(parsed.data.id) || seenUrls.has(parsed.data.url)) continue;
+    seenIds.add(parsed.data.id);
+    seenUrls.add(parsed.data.url);
+    result.push(parsed.data);
+    if (result.length >= EMBEDDED_WEB_APP_PROXY_PROFILES_MAX) break;
+  }
+  return result;
+});
+
 export const createEmbeddedWebAppId = (): string => `app-${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+export const createEmbeddedWebAppProxyId = (): string => `proxy-${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
+export const findEmbeddedWebAppProxyProfile = (
+  profiles: readonly EmbeddedWebAppProxyProfile[],
+  url: string,
+): EmbeddedWebAppProxyProfile | null => {
+  const normalized = normalizeEmbeddedWebAppProxyUrl(url);
+  if (!normalized) return null;
+  return profiles.find((profile) => normalizeEmbeddedWebAppProxyUrl(profile.url) === normalized) ?? null;
+};
 
 const hostnameOf = (url: string): string => {
   try {

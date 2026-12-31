@@ -550,6 +550,9 @@
     "embeddedWebApps": {
       "scope": "profile"
     },
+    "embeddedWebAppProxyProfiles": {
+      "scope": "profile"
+    },
     "keepEarlierReplies": {
       "scope": "profile"
     },

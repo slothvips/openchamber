@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import {
   DEFAULT_EMBEDDED_WEB_APPS,
+  DEFAULT_EMBEDDED_WEB_APP_PROXY_PROFILES,
   EMBEDDED_WEB_APPS_MAX,
   createEmbeddedWebAppId,
   effectiveEmbeddedWebAppProxy,
   embeddedWebAppPartition,
   embeddedWebAppProxyLabel,
+  embeddedWebAppProxyProfilesSchema,
   embeddedWebAppsSchema,
+  findEmbeddedWebAppProxyProfile,
   hasEmbeddedWebAppUrl,
   normalizeEmbeddedWebAppUrl,
 } from './embeddedWebApps';
@@ -52,6 +55,17 @@ describe('embedded web apps', () => {
     expect(effectiveEmbeddedWebAppProxy({ url: 'https://chatgpt.com/' })).toEqual({ mode: 'custom', url: 'http://127.0.0.1:7897' });
     expect(effectiveEmbeddedWebAppProxy({ url: 'https://example.com/' })).toEqual({ mode: 'system' });
     expect(embeddedWebAppProxyLabel({ mode: 'direct' })).toBe('直连');
+  });
+
+  test('parses saved proxy profiles, drops duplicates and matches by normalized url', () => {
+    expect(embeddedWebAppProxyProfilesSchema.parse([
+      { id: 'clash', label: ' Clash ', url: '127.0.0.1:7897' },
+      { id: 'dup-url', label: 'Dup', url: 'http://127.0.0.1:7897/' },
+      { id: 'bad', label: 'Bad', url: 'ftp://example.com' },
+      { id: 'bad id', label: 'Bad', url: 'http://127.0.0.1:8080' },
+    ])).toEqual([{ id: 'clash', label: 'Clash', url: 'http://127.0.0.1:7897/' }]);
+    expect(findEmbeddedWebAppProxyProfile(DEFAULT_EMBEDDED_WEB_APP_PROXY_PROFILES, '127.0.0.1:7897')).toEqual(DEFAULT_EMBEDDED_WEB_APP_PROXY_PROFILES[0]);
+    expect(findEmbeddedWebAppProxyProfile(DEFAULT_EMBEDDED_WEB_APP_PROXY_PROFILES, 'http://127.0.0.1:8080')).toBeNull();
   });
 
   test('creates compact ids and detects duplicate urls', () => {

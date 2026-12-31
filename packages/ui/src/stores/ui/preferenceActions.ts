@@ -79,6 +79,7 @@ export const createPreferenceActions: UIStoreSlice<
   | 'setTableCellWrap'
   | 'setSelectionQuickReplies'
   | 'setEmbeddedWebApps'
+  | 'setEmbeddedWebAppProxyProfiles'
   | 'setCopyMessagesAsPlainText'
   | 'setImageExportTarget'
   | 'setShowToolFileIcons'
@@ -422,6 +423,10 @@ export const createPreferenceActions: UIStoreSlice<
         ? state.activeEmbeddedWebAppId
         : null,
     }));
+  },
+
+  setEmbeddedWebAppProxyProfiles: (value) => {
+    set({ embeddedWebAppProxyProfiles: value });
   },
 
   setCopyMessagesAsPlainText: (value) => {

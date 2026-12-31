@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { SanitizedSettings, SettingsDocument } from './settings-helpers.js';
 
 const MAX_ENTRIES = 12;
+const MAX_PROXIES = 20;
 const MAX_LABEL_LENGTH = 40;
 const MAX_URL_LENGTH = 2048;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -54,4 +55,31 @@ export const sanitizeEmbeddedWebApps = (candidate: SettingsDocument, result: San
   if (!Array.isArray(candidate.embeddedWebApps)) return;
   const parsed = appsSchema.safeParse(candidate.embeddedWebApps);
   if (parsed.success) result.embeddedWebApps = parsed.data;
+};
+
+const proxyProfileSchema = z.object({
+  id: z.string().trim().regex(ID_PATTERN),
+  label: z.string().trim().min(1).max(MAX_LABEL_LENGTH),
+  url: proxyUrlSchema,
+});
+
+const proxyProfilesSchema = z.array(z.unknown()).transform((entries) => {
+  const seenIds = new Set<string>();
+  const seenUrls = new Set<string>();
+  const profiles: z.infer<typeof proxyProfileSchema>[] = [];
+  for (const entry of entries) {
+    const parsed = proxyProfileSchema.safeParse(entry);
+    if (!parsed.success || seenIds.has(parsed.data.id) || seenUrls.has(parsed.data.url)) continue;
+    seenIds.add(parsed.data.id);
+    seenUrls.add(parsed.data.url);
+    profiles.push(parsed.data);
+    if (profiles.length >= MAX_PROXIES) break;
+  }
+  return profiles;
+});
+
+export const sanitizeEmbeddedWebAppProxyProfiles = (candidate: SettingsDocument, result: SanitizedSettings) => {
+  if (!Array.isArray(candidate.embeddedWebAppProxyProfiles)) return;
+  const parsed = proxyProfilesSchema.safeParse(candidate.embeddedWebAppProxyProfiles);
+  if (parsed.success) result.embeddedWebAppProxyProfiles = parsed.data;
 };

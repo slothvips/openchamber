@@ -6,7 +6,7 @@ import { LIVE_BROWSER_TABS_DEFAULT } from '@/lib/browser/liveTabs';
 import { sanitizeWorkStatusSectionOrder } from '@/components/chat/work-status/sections';
 import { DEFAULT_DOCUMENT_ATTACH_BEHAVIOR, DEFAULT_LARGE_TEXT_PASTE_BEHAVIOR, DEFAULT_EDITOR_FONT_SIZE, DEFAULT_CONTEXT_EDITOR_TREE_WIDTH, DEFAULT_GIT_SIDEBAR_WIDTH, DEFAULT_WORKFLOWS_SIDEBAR_WIDTH } from './preferences';
 import { DEFAULT_SELECTION_QUICK_REPLIES } from '@/lib/selectionQuickReplies';
-import { DEFAULT_EMBEDDED_WEB_APPS } from '@/lib/embeddedWebApps';
+import { DEFAULT_EMBEDDED_WEB_APP_PROXY_PROFILES, DEFAULT_EMBEDDED_WEB_APPS } from '@/lib/embeddedWebApps';
 import { DEFAULT_CHAT_LINE_HEIGHT } from '@/lib/typography';
 import type { UIStore } from './types';
 
@@ -248,6 +248,7 @@ export const createInitialUIState = (): Pick<UIStore,
   | 'imageExportTarget'
   | 'selectionQuickReplies'
   | 'embeddedWebApps'
+  | 'embeddedWebAppProxyProfiles'
   | 'showToolFileIcons'
   | 'showTurnChangedFiles'
   | 'keepEarlierReplies'
@@ -516,6 +517,7 @@ export const createInitialUIState = (): Pick<UIStore,
   imageExportTarget: 'file',
   selectionQuickReplies: [...DEFAULT_SELECTION_QUICK_REPLIES],
   embeddedWebApps: [...DEFAULT_EMBEDDED_WEB_APPS],
+  embeddedWebAppProxyProfiles: [...DEFAULT_EMBEDDED_WEB_APP_PROXY_PROFILES],
   showToolFileIcons: true,
   showTurnChangedFiles: false,
   keepEarlierReplies: true,

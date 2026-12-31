@@ -14,16 +14,19 @@ import {
   DEFAULT_EMBEDDED_WEB_APPS,
   EMBEDDED_WEB_APPS_MAX,
   EMBEDDED_WEB_APP_LABEL_MAX,
+  EMBEDDED_WEB_APP_PROXY_LABEL_MAX,
+  EMBEDDED_WEB_APP_PROXY_PROFILES_MAX,
   createEmbeddedWebAppId,
+  createEmbeddedWebAppProxyId,
   effectiveEmbeddedWebAppProxy,
   embeddedWebAppProxyLabel,
+  findEmbeddedWebAppProxyProfile,
   hasEmbeddedWebAppUrl,
-  isEmbeddedWebAppProxyMode,
   normalizeEmbeddedWebAppProxyUrl,
   normalizeEmbeddedWebAppUrl,
   type EmbeddedWebApp,
   type EmbeddedWebAppProxy,
-  type EmbeddedWebAppProxyMode,
+  type EmbeddedWebAppProxyProfile,
 } from '@/lib/embeddedWebApps';
 import { useUIStore } from '@/stores/useUIStore';
 import { WebAppIcon } from './WebAppIcon';
@@ -31,24 +34,46 @@ import { WebAppIcon } from './WebAppIcon';
 const PRESETS: readonly EmbeddedWebApp[] = DEFAULT_EMBEDDED_WEB_APPS;
 
 const inputClassName = 'h-8 rounded-md border border-border/60 bg-[var(--surface-elevated)] px-2.5 typography-ui-label text-foreground outline-none oc-control-focus';
+const proxySelectionFor = (proxy: EmbeddedWebAppProxy, profiles: readonly EmbeddedWebAppProxyProfile[]): string => {
+  if (proxy.mode !== 'custom') return proxy.mode;
+  const profile = findEmbeddedWebAppProxyProfile(profiles, proxy.url ?? '');
+  return profile ? `profile:${profile.id}` : 'custom';
+};
 
 export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open: boolean) => void }> = ({ open, onOpenChange }) => {
   const apps = useUIStore((state) => state.embeddedWebApps);
+  const profiles = useUIStore((state) => state.embeddedWebAppProxyProfiles);
   const setApps = useUIStore((state) => state.setEmbeddedWebApps);
+  const setProfiles = useUIStore((state) => state.setEmbeddedWebAppProxyProfiles);
+
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [label, setLabel] = React.useState('');
   const [url, setUrl] = React.useState('');
-  const [proxyMode, setProxyMode] = React.useState<EmbeddedWebAppProxyMode>('system');
+  const [proxySelection, setProxySelection] = React.useState('system');
   const [proxyUrl, setProxyUrl] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+
+  const [proxyEditingId, setProxyEditingId] = React.useState<string | null>(null);
+  const [proxyFormOpen, setProxyFormOpen] = React.useState(false);
+  const [proxyLabel, setProxyLabel] = React.useState('');
+  const [proxyFormUrl, setProxyFormUrl] = React.useState('');
+  const [proxyError, setProxyError] = React.useState<string | null>(null);
 
   const resetForm = () => {
     setEditingId(null);
     setLabel('');
     setUrl('');
-    setProxyMode('system');
+    setProxySelection('system');
     setProxyUrl('');
     setError(null);
+  };
+
+  const resetProxyForm = () => {
+    setProxyFormOpen(false);
+    setProxyEditingId(null);
+    setProxyLabel('');
+    setProxyFormUrl('');
+    setProxyError(null);
   };
 
   const addPreset = (preset: EmbeddedWebApp) => {
@@ -67,7 +92,16 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
   };
 
   const readProxyFromForm = (): EmbeddedWebAppProxy | null => {
-    if (proxyMode !== 'custom') return { mode: proxyMode };
+    if (proxySelection === 'system' || proxySelection === 'direct') return { mode: proxySelection };
+    if (proxySelection.startsWith('profile:')) {
+      const profileId = proxySelection.slice('profile:'.length);
+      const profile = profiles.find((entry) => entry.id === profileId);
+      if (!profile) {
+        setError('请选择有效的代理');
+        return null;
+      }
+      return { mode: 'custom', url: profile.url };
+    }
     const normalized = normalizeEmbeddedWebAppProxyUrl(proxyUrl);
     if (!normalized) {
       setError('请输入有效的 HTTP / HTTPS / SOCKS5 代理地址');
@@ -114,7 +148,7 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
     setEditingId(app.id);
     setLabel(app.label);
     setUrl(app.url);
-    setProxyMode(proxy.mode);
+    setProxySelection(proxySelectionFor(proxy, profiles));
     setProxyUrl(proxy.mode === 'custom' ? proxy.url ?? '' : '');
     setError(null);
   };
@@ -124,9 +158,87 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
     setApps(useUIStore.getState().embeddedWebApps.filter((app) => app.id !== id));
   };
 
+  const startAddingProxy = () => {
+    setProxyEditingId(null);
+    setProxyFormOpen(true);
+    setProxyLabel('');
+    setProxyFormUrl('');
+    setProxyError(null);
+  };
+
+  const startEditingProxy = (profile: EmbeddedWebAppProxyProfile) => {
+    setProxyEditingId(profile.id);
+    setProxyFormOpen(true);
+    setProxyLabel(profile.label);
+    setProxyFormUrl(profile.url);
+    setProxyError(null);
+  };
+
+  const submitProxyForm = (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmedLabel = proxyLabel.trim().slice(0, EMBEDDED_WEB_APP_PROXY_LABEL_MAX);
+    const normalizedUrl = normalizeEmbeddedWebAppProxyUrl(proxyFormUrl);
+    if (!trimmedLabel) {
+      setProxyError('请输入代理名称');
+      return;
+    }
+    if (!normalizedUrl) {
+      setProxyError('请输入有效的 HTTP / HTTPS / SOCKS5 代理地址');
+      return;
+    }
+    const currentProfiles = useUIStore.getState().embeddedWebAppProxyProfiles;
+    if (currentProfiles.some((profile) => profile.id !== proxyEditingId && normalizeEmbeddedWebAppProxyUrl(profile.url) === normalizedUrl)) {
+      setProxyError('该代理地址已在列表中');
+      return;
+    }
+    if (proxyEditingId) {
+      const existing = currentProfiles.find((profile) => profile.id === proxyEditingId);
+      if (!existing) {
+        resetProxyForm();
+        return;
+      }
+      const oldUrl = normalizeEmbeddedWebAppProxyUrl(existing.url) ?? existing.url;
+      const currentApps = useUIStore.getState().embeddedWebApps;
+      const matchingApps = currentApps.filter((app) => app.proxy?.mode === 'custom' && normalizeEmbeddedWebAppProxyUrl(app.proxy.url ?? '') === oldUrl);
+      if (matchingApps.length > 0) {
+        setApps(currentApps.map((app) => (
+          app.proxy?.mode === 'custom' && normalizeEmbeddedWebAppProxyUrl(app.proxy.url ?? '') === oldUrl
+            ? { ...app, proxy: { mode: 'custom', url: normalizedUrl } }
+            : app
+        )));
+      }
+      setProfiles(currentProfiles.map((profile) => (profile.id === proxyEditingId ? { ...profile, label: trimmedLabel, url: normalizedUrl } : profile)));
+      if (proxySelection === 'custom' && normalizeEmbeddedWebAppProxyUrl(proxyUrl) === oldUrl) setProxyUrl(normalizedUrl);
+      resetProxyForm();
+      return;
+    }
+    if (currentProfiles.length >= EMBEDDED_WEB_APP_PROXY_PROFILES_MAX) {
+      setProxyError(`最多保存 ${EMBEDDED_WEB_APP_PROXY_PROFILES_MAX} 个代理`);
+      return;
+    }
+    setProfiles([...currentProfiles, { id: createEmbeddedWebAppProxyId(), label: trimmedLabel, url: normalizedUrl }]);
+    resetProxyForm();
+  };
+
+  const removeProxyProfile = (profile: EmbeddedWebAppProxyProfile) => {
+    const targetUrl = normalizeEmbeddedWebAppProxyUrl(profile.url) ?? profile.url;
+    const usedBy = useUIStore.getState().embeddedWebApps.filter((app) => app.proxy?.mode === 'custom' && normalizeEmbeddedWebAppProxyUrl(app.proxy.url ?? '') === targetUrl);
+    if (usedBy.length > 0) {
+      setProxyError(`该代理正被 ${usedBy.length} 个入口使用，请先修改这些入口的代理`);
+      return;
+    }
+    setProfiles(useUIStore.getState().embeddedWebAppProxyProfiles.filter((entry) => entry.id !== profile.id));
+    if (proxyEditingId === profile.id) resetProxyForm();
+    if (proxySelection === `profile:${profile.id}`) setProxySelection('system');
+  };
+
+  const selectedProfile = proxySelection.startsWith('profile:')
+    ? profiles.find((profile) => profile.id === proxySelection.slice('profile:'.length)) ?? null
+    : null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>管理网页入口</DialogTitle>
           <DialogDescription>添加入口后可点击左侧栏图标打开内嵌网页；每个入口保留自己的登录状态，可随时编辑名称、网址和代理。</DialogDescription>
@@ -175,22 +287,29 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="web-app-proxy-mode" className="typography-ui-label text-foreground">网络代理</label>
+            <label htmlFor="web-app-proxy-select" className="typography-ui-label text-foreground">网络代理</label>
             <select
-              id="web-app-proxy-mode"
-              value={proxyMode}
-              onChange={(event) => {
-                if (isEmbeddedWebAppProxyMode(event.target.value)) setProxyMode(event.target.value);
-                setError(null);
-              }}
+              id="web-app-proxy-select"
+              value={proxySelection}
+              onChange={(event) => { setProxySelection(event.target.value); setError(null); }}
               className={inputClassName}
             >
               <option value="system">跟随系统</option>
               <option value="direct">直连</option>
-              <option value="custom">自定义代理</option>
+              {profiles.length > 0 ? (
+                <optgroup label="已保存的代理">
+                  {profiles.map((profile) => (
+                    <option key={profile.id} value={`profile:${profile.id}`}>{profile.label}</option>
+                  ))}
+                </optgroup>
+              ) : null}
+              <option value="custom">手动输入代理地址…</option>
             </select>
+            {selectedProfile ? (
+              <span className="truncate typography-micro text-muted-foreground">{selectedProfile.url}</span>
+            ) : null}
           </div>
-          {proxyMode === 'custom' ? (
+          {proxySelection === 'custom' ? (
             <div className="flex flex-col gap-1">
               <label htmlFor="web-app-proxy-url" className="typography-ui-label text-foreground">代理地址</label>
               <Input
@@ -200,7 +319,7 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
                 placeholder="http://127.0.0.1:7897"
                 onChange={(event) => { setProxyUrl(event.target.value); setError(null); }}
               />
-              <span className="typography-micro text-muted-foreground">支持 HTTP、HTTPS、SOCKS5，例如 socks5://127.0.0.1:7897</span>
+              <span className="typography-micro text-muted-foreground">支持 HTTP、HTTPS、SOCKS5；要反复使用可先在下方“代理列表”中保存</span>
             </div>
           ) : null}
           {error ? <p role="alert" className="typography-ui-label text-[var(--status-error)]">{error}</p> : null}
@@ -254,6 +373,77 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
               })}
             </div>
           )}
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="typography-ui-label text-muted-foreground">代理列表</div>
+            <Button type="button" variant="ghost" size="xs" className="h-7 px-2" onClick={startAddingProxy}>
+              <Icon name="add" className="size-3.5" />
+              添加代理
+            </Button>
+          </div>
+          {profiles.length === 0 ? (
+            <div className="rounded-md border border-border/60 px-3 py-3 text-center typography-ui-label text-muted-foreground">还没有保存的代理</div>
+          ) : (
+            <div className="flex max-h-40 flex-col gap-1 overflow-y-auto pe-1">
+              {profiles.map((profile) => (
+                <div key={profile.id} className="flex items-center gap-2 rounded-md border border-border/60 px-2 py-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate typography-ui-label text-foreground">{profile.label}</div>
+                    <div className="truncate typography-micro text-muted-foreground">{profile.url}</div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-7 w-7 p-0 text-muted-foreground"
+                    onClick={() => startEditingProxy(profile)}
+                    aria-label={`编辑代理 ${profile.label}`}
+                  >
+                    <Icon name="edit" className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className="h-7 w-7 p-0 text-muted-foreground hover:text-[var(--status-error)]"
+                    onClick={() => removeProxyProfile(profile)}
+                    aria-label={`删除代理 ${profile.label}`}
+                  >
+                    <Icon name="delete-bin-2" className="size-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          {proxyError ? <p role="alert" className="typography-ui-label text-[var(--status-error)]">{proxyError}</p> : null}
+          {proxyFormOpen ? (
+            <form onSubmit={submitProxyForm} className="flex flex-col gap-2 rounded-md border border-border/60 p-2">
+              <div className="typography-ui-label font-medium text-foreground">{proxyEditingId ? '编辑代理' : '添加代理'}</div>
+              <Input
+                value={proxyLabel}
+                maxLength={EMBEDDED_WEB_APP_PROXY_LABEL_MAX}
+                placeholder="名称，例如 Clash"
+                aria-label="代理名称"
+                onChange={(event) => { setProxyLabel(event.target.value); setProxyError(null); }}
+              />
+              <Input
+                value={proxyFormUrl}
+                inputMode="url"
+                placeholder="http://127.0.0.1:7897"
+                aria-label="代理地址"
+                onChange={(event) => { setProxyFormUrl(event.target.value); setProxyError(null); }}
+              />
+              <div className="flex justify-end gap-1.5">
+                <Button type="button" variant="ghost" size="sm" onClick={resetProxyForm}>取消</Button>
+                <Button type="submit" variant="secondary" size="sm">
+                  <Icon name="check" className="size-4" />
+                  {proxyEditingId ? '保存代理' : '保存'}
+                </Button>
+              </div>
+            </form>
+          ) : null}
         </div>
 
         <DialogFooter>
