@@ -491,7 +491,6 @@ export interface UIStore {
   setWorktreesPageProjectId: (projectId: string | null) => void;
   setSpacesPageProjectId: (projectId: string | null) => void;
   closeMainSurfaces: () => void;
-  closeSurfacesBeforeSessionChange: () => void;
   setSettingsDialogOpen: (open: boolean) => void;
   setNewWorktreeDialogOpen: (open: boolean, project?: UIStore['newWorktreeDialogProject']) => void;
   setModelSelectorOpen: (open: boolean) => void;

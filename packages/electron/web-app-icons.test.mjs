@@ -24,14 +24,14 @@ test('fetches the page icon with the configured partition proxy and returns a da
         return {
           ok: true,
           url,
-          headers: { get: () => 'text/html; charset=utf-8' },
-          text: async () => '<html><link rel="icon" href="/site-icon.svg"></html>',
+          headers: { get: (name) => (name === 'content-type' ? 'text/html; charset=utf-8' : '0') },
+          arrayBuffer: async () => Buffer.from('<html><link rel="icon" href="/site-icon.svg"></html>'),
         };
       }
       if (url === 'https://icon-test.example/site-icon.svg') {
         return {
           ok: true,
-          headers: { get: () => 'image/svg+xml' },
+          headers: { get: (name) => (name === 'content-type' ? 'image/svg+xml' : '0') },
           arrayBuffer: async () => Buffer.from('<svg></svg>'),
         };
       }
@@ -54,4 +54,30 @@ test('fetches the page icon with the configured partition proxy and returns a da
     'https://icon-test.example/',
     'https://icon-test.example/site-icon.svg',
   ]);
+});
+
+test('rejects an oversized icon without buffering its body', async () => {
+  const partitionSession = {
+    setProxy: async () => {},
+    fetch: async (url) => {
+      if (url === 'https://big-icon.example/') {
+        return {
+          ok: true,
+          url,
+          headers: { get: (name) => (name === 'content-type' ? 'text/html' : '0') },
+          arrayBuffer: async () => Buffer.from('<link rel="icon" href="/huge.png">'),
+        };
+      }
+      return {
+        ok: true,
+        headers: { get: (name) => (name === 'content-type' ? 'image/png' : name === 'content-length' ? String(1024 * 1024) : null) },
+        arrayBuffer: async () => { throw new Error('body should not be read'); },
+      };
+    },
+  };
+  const result = await fetchEmbeddedWebAppIcon({
+    session: { fromPartition: () => partitionSession },
+    args: { url: 'https://big-icon.example/', partition: 'persist:openchamber-webapp-big', proxy: { mode: 'direct' } },
+  });
+  assert.equal(result.dataUrl, null);
 });

@@ -83,7 +83,7 @@ export const useSessionActions = (args: Args) => {
         return;
       }
       guardGuestPageLeave(() => {
-        useUIStore.getState().closeSurfacesBeforeSessionChange();
+        useUIStore.getState().closeMainSurfaces();
         if (mobileVariant) {
           setSessionSwitcherOpen(false);
         }

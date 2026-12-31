@@ -40,6 +40,11 @@ const proxySelectionFor = (proxy: EmbeddedWebAppProxy, profiles: readonly Embedd
   return profile ? `profile:${profile.id}` : 'custom';
 };
 
+const appUsesProxyUrl = (app: EmbeddedWebApp, targetUrl: string): boolean => {
+  const proxy = effectiveEmbeddedWebAppProxy(app);
+  return proxy.mode === 'custom' && normalizeEmbeddedWebAppProxyUrl(proxy.url ?? '') === targetUrl;
+};
+
 export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open: boolean) => void }> = ({ open, onOpenChange }) => {
   const apps = useUIStore((state) => state.embeddedWebApps);
   const profiles = useUIStore((state) => state.embeddedWebAppProxyProfiles);
@@ -199,12 +204,9 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
       }
       const oldUrl = normalizeEmbeddedWebAppProxyUrl(existing.url) ?? existing.url;
       const currentApps = useUIStore.getState().embeddedWebApps;
-      const matchingApps = currentApps.filter((app) => app.proxy?.mode === 'custom' && normalizeEmbeddedWebAppProxyUrl(app.proxy.url ?? '') === oldUrl);
-      if (matchingApps.length > 0) {
+      if (oldUrl !== normalizedUrl && currentApps.some((app) => appUsesProxyUrl(app, oldUrl))) {
         setApps(currentApps.map((app) => (
-          app.proxy?.mode === 'custom' && normalizeEmbeddedWebAppProxyUrl(app.proxy.url ?? '') === oldUrl
-            ? { ...app, proxy: { mode: 'custom', url: normalizedUrl } }
-            : app
+          appUsesProxyUrl(app, oldUrl) ? { ...app, proxy: { mode: 'custom', url: normalizedUrl } } : app
         )));
       }
       setProfiles(currentProfiles.map((profile) => (profile.id === proxyEditingId ? { ...profile, label: trimmedLabel, url: normalizedUrl } : profile)));
@@ -222,7 +224,7 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
 
   const removeProxyProfile = (profile: EmbeddedWebAppProxyProfile) => {
     const targetUrl = normalizeEmbeddedWebAppProxyUrl(profile.url) ?? profile.url;
-    const usedBy = useUIStore.getState().embeddedWebApps.filter((app) => app.proxy?.mode === 'custom' && normalizeEmbeddedWebAppProxyUrl(app.proxy.url ?? '') === targetUrl);
+    const usedBy = useUIStore.getState().embeddedWebApps.filter((app) => appUsesProxyUrl(app, targetUrl));
     if (usedBy.length > 0) {
       setProxyError(`该代理正被 ${usedBy.length} 个入口使用，请先修改这些入口的代理`);
       return;

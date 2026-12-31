@@ -156,7 +156,7 @@ export const MainLayout: React.FC = () => {
     React.useEffect(() => () => setChatCovered(false), []);
 
     React.useEffect(() => {
-        const closeSurfacePages = () => useUIStore.getState().closeSurfacesBeforeSessionChange();
+        const closeSurfacePages = () => useUIStore.getState().closeMainSurfaces();
         const unsubscribeSession = useSessionUIStore.subscribe((state, prev) => {
             const sessionSelected = Boolean(state.currentSessionId) && state.currentSessionId !== prev.currentSessionId;
             const draftOpened = Boolean(state.newSessionDraft?.open) && state.newSessionDraft !== prev.newSessionDraft;

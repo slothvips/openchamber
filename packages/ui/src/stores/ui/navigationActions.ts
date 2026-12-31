@@ -50,7 +50,6 @@ export const createNavigationActions: UIStoreSlice<
   | 'setOpenGuestPage'
   | 'forceCloseGuestPage'
   | 'closeMainSurfaces'
-  | 'closeSurfacesBeforeSessionChange'
   | 'setSettingsDialogOpen'
   | 'setNewWorktreeDialogOpen'
   | 'setModelSelectorOpen'
@@ -289,10 +288,6 @@ export const createNavigationActions: UIStoreSlice<
     if (expectedId !== undefined && current !== expectedId) return;
     clearGuestPageDirtyForGuest(current);
     set({ openGuestPageId: null });
-  },
-
-  closeSurfacesBeforeSessionChange: () => {
-    get().closeMainSurfaces();
   },
 
   closeMainSurfaces: () => {

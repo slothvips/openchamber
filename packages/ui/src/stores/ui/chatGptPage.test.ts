@@ -10,13 +10,13 @@ beforeEach(() => {
 describe('embedded web app navigation', () => {
   test('closes when a session is selected', () => {
     store().setActiveEmbeddedWebApp('chatgpt');
-    store().closeSurfacesBeforeSessionChange();
+    store().closeMainSurfaces();
     expect(store().activeEmbeddedWebAppId).toBeNull();
   });
 
   test('closes other main surfaces when a session is selected', () => {
     store().setUsageStatsPageOpen(true);
-    store().closeSurfacesBeforeSessionChange();
+    store().closeMainSurfaces();
     expect(store().isUsageStatsPageOpen).toBe(false);
   });
 

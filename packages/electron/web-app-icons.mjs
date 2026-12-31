@@ -47,6 +47,47 @@ export const extractWebAppIconUrls = (html, pageUrl) => {
   return [...new Set([...icons, ...appleIcons, ...(fallback ? [fallback] : [])])].slice(0, MAX_CANDIDATES);
 };
 
+const readBodyBytes = async (response, maxBytes, truncate = false) => {
+  const declaredLength = Number(response.headers.get('content-length') ?? '');
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes && !truncate) return null;
+  if (!response.body) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength <= maxBytes) return bytes;
+    return truncate ? bytes.slice(0, maxBytes) : null;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const remaining = maxBytes - total;
+      if (value.byteLength > remaining) {
+        if (!truncate) {
+          await reader.cancel();
+          return null;
+        }
+        chunks.push(value.slice(0, remaining));
+        total = maxBytes;
+        await reader.cancel();
+        break;
+      }
+      chunks.push(value);
+      total += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+};
+
 const dataUrlForIcon = async (partitionSession, iconUrl) => {
   const response = await partitionSession.fetch(iconUrl, {
     headers: { Accept: 'image/avif,image/webp,image/svg+xml,image/*,*/*;q=0.8' },
@@ -57,8 +98,8 @@ const dataUrlForIcon = async (partitionSession, iconUrl) => {
   const isImage = contentType.startsWith('image/');
   const isBinary = contentType === 'application/octet-stream' || contentType === 'binary/octet-stream';
   if (!isImage && !isBinary) return null;
-  const bytes = await response.arrayBuffer();
-  if (bytes.byteLength === 0 || bytes.byteLength > MAX_ICON_BYTES) return null;
+  const bytes = await readBodyBytes(response, MAX_ICON_BYTES);
+  if (!bytes || bytes.byteLength === 0) return null;
   const mime = isImage ? contentType : 'image/x-icon';
   return `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`;
 };
@@ -77,7 +118,9 @@ const fetchIconUncached = async ({ session, url, partition, proxy }) => {
   if (!pageResponse.ok) return { dataUrl: null };
   const contentType = (pageResponse.headers.get('content-type') ?? '').toLowerCase();
   if (!contentType.includes('text/html')) return { dataUrl: null };
-  const html = (await pageResponse.text()).slice(0, MAX_HTML_CHARS);
+  const htmlBytes = await readBodyBytes(pageResponse, MAX_HTML_CHARS, true);
+  if (!htmlBytes) return { dataUrl: null };
+  const html = new TextDecoder().decode(htmlBytes).slice(0, MAX_HTML_CHARS);
   const iconUrls = extractWebAppIconUrls(html, pageResponse.url || pageUrl.toString());
   for (const iconUrl of iconUrls) {
     try {

@@ -32,7 +32,7 @@ const childrenOfActiveSessions = (): Map<string, Session[]> => {
 
 export const openMobileSession = (sessionId: string, directory: string | null, projectId: string | null, close: () => void): void => {
   guardGuestPageLeave(() => {
-    useUIStore.getState().closeSurfacesBeforeSessionChange();
+    useUIStore.getState().closeMainSurfaces();
     if (projectId && !(directory && nestedLineageProject(sessionId, directory))) useProjectsStore.getState().setActiveProjectIdOnly(projectId);
     void useSessionUIStore.getState().setCurrentSession(sessionId, directory);
     close();

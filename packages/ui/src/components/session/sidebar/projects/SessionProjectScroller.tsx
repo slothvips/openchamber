@@ -377,7 +377,7 @@ function SessionProjectScrollerComponent({ model, view, actions }: SessionProjec
           onToggle={() => toggleActivityZone(row, { model, actions })}
           onNewChat={() => {
             guardGuestPageLeave(() => {
-              useUIStore.getState().closeSurfacesBeforeSessionChange();
+              useUIStore.getState().closeMainSurfaces();
               if (view.mobileVariant) actions.setSessionSwitcherOpen(false);
               actions.openNewSessionDraft({ selectedProjectId: CHAT_DRAFT_PROJECT_ID, directoryOverride: null });
             });
