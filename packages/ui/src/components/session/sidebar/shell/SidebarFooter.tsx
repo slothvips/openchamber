@@ -83,6 +83,7 @@ export function SidebarFooter({
   const shortcutOverrides = useUIStore((state) => state.shortcutOverrides);
   const isDesktopRemote = useDesktopRemoteHostActive();
   const isChatGptPageOpen = useUIStore((state) => state.isChatGptPageOpen);
+  const isDeepSeekPageOpen = useUIStore((state) => state.isDeepSeekPageOpen);
 
   if (!showRuntimeButtons && !showUpdateButton) {
     return null;
@@ -93,19 +94,25 @@ export function SidebarFooter({
   return (
     <>
     {showRuntimeButtons && isDesktopShell() ? (
-      <div className="px-2.5 pt-2">
-        <button
-          type="button"
-          onClick={() => useUIStore.getState().setChatGptPageOpen(!isChatGptPageOpen)}
-          className={cn(
-            'flex h-7 w-full items-center gap-2 rounded-md px-2 text-start typography-ui-label text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground oc-control-focus outline-none',
-            isChatGptPageOpen && 'bg-interactive-selection text-interactive-selection-foreground hover:bg-interactive-selection hover:text-interactive-selection-foreground',
-          )}
-          aria-pressed={isChatGptPageOpen}
-        >
-          <Icon name="chat-1" className="size-4 shrink-0" />
-          <span className="truncate">ChatGPT</span>
-        </button>
+      <div className="flex flex-col gap-0.5 px-2.5 pt-2">
+        {[
+          { label: 'ChatGPT', icon: 'chat-1' as const, active: isChatGptPageOpen, toggle: () => useUIStore.getState().setChatGptPageOpen(!isChatGptPageOpen) },
+          { label: 'DeepSeek', icon: 'brain-ai-3' as const, active: isDeepSeekPageOpen, toggle: () => useUIStore.getState().setDeepSeekPageOpen(!isDeepSeekPageOpen) },
+        ].map((entry) => (
+          <button
+            key={entry.label}
+            type="button"
+            onClick={entry.toggle}
+            className={cn(
+              'flex h-7 w-full items-center gap-2 rounded-md px-2 text-start typography-ui-label text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground oc-control-focus outline-none',
+              entry.active && 'bg-interactive-selection text-interactive-selection-foreground hover:bg-interactive-selection hover:text-interactive-selection-foreground',
+            )}
+            aria-pressed={entry.active}
+          >
+            <Icon name={entry.icon} className="size-4 shrink-0" />
+            <span className="truncate">{entry.label}</span>
+          </button>
+        ))}
       </div>
     ) : null}
     <div className="flex shrink-0 items-center justify-start gap-1 px-2.5 py-2">

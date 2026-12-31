@@ -1,13 +1,15 @@
 import React from 'react';
 import { Icon } from '@/components/icon/Icon';
+import type { IconName } from '@/components/icon/icons';
 import { Button } from '@/components/ui/button';
 import { useUIStore } from '@/stores/useUIStore';
 
-const CHATGPT_URL = 'https://chatgpt.com/';
-const CHATGPT_PARTITION = 'persist:openchamber-chatgpt';
+type EmbeddedApp = { id: string; title: string; url: string; partition: string; icon: IconName };
 
-export const ChatGptEmbed: React.FC = () => {
-  const open = useUIStore((state) => state.isChatGptPageOpen);
+const CHATGPT_APP: EmbeddedApp = { id: 'chatgpt', title: 'ChatGPT', url: 'https://chatgpt.com/', partition: 'persist:openchamber-chatgpt', icon: 'chat-1' };
+const DEEPSEEK_APP: EmbeddedApp = { id: 'deepseek', title: 'DeepSeek', url: 'https://chat.deepseek.com/', partition: 'persist:openchamber-deepseek', icon: 'brain-ai-3' };
+
+const EmbeddedWebApp: React.FC<{ app: EmbeddedApp; open: boolean; onClose: () => void }> = ({ app, open, onClose }) => {
   const armedRef = React.useRef(false);
   const webviewRef = React.useRef<WebviewElement | null>(null);
 
@@ -17,12 +19,12 @@ export const ChatGptEmbed: React.FC = () => {
   return (
     <div
       className={open ? 'absolute inset-0 z-10 flex flex-col bg-background' : 'hidden'}
-      data-chatgpt-embed="true"
+      data-embedded-app={app.id}
       aria-hidden={!open}
     >
       <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border/60 px-3">
-        <Icon name="chat-1" className="size-4 text-muted-foreground" />
-        <span className="typography-ui-label text-foreground">ChatGPT</span>
+        <Icon name={app.icon} className="size-4 text-muted-foreground" />
+        <span className="typography-ui-label text-foreground">{app.title}</span>
         <div className="ms-auto flex items-center gap-1">
           <Button
             type="button"
@@ -30,7 +32,7 @@ export const ChatGptEmbed: React.FC = () => {
             size="xs"
             className="h-7 px-2 text-muted-foreground"
             onClick={() => webviewRef.current?.reload()}
-            aria-label="Reload ChatGPT"
+            aria-label={`Reload ${app.title}`}
           >
             <Icon name="refresh" className="size-3.5" />
           </Button>
@@ -39,8 +41,8 @@ export const ChatGptEmbed: React.FC = () => {
             variant="ghost"
             size="xs"
             className="h-7 px-2 text-muted-foreground"
-            onClick={() => useUIStore.getState().setChatGptPageOpen(false)}
-            aria-label="Close ChatGPT"
+            onClick={onClose}
+            aria-label={`Close ${app.title}`}
           >
             <Icon name="close" className="size-3.5" />
           </Button>
@@ -48,12 +50,24 @@ export const ChatGptEmbed: React.FC = () => {
       </div>
       <webview
         ref={webviewRef}
-        src={CHATGPT_URL}
-        partition={CHATGPT_PARTITION}
+        src={app.url}
+        partition={app.partition}
         // @ts-expect-error @types/react's WebViewHTMLAttributes requires boolean, which React omits from the DOM.
         allowpopups="true"
         style={{ flex: 1, width: '100%', minHeight: 0, border: 'none' }}
       />
     </div>
+  );
+};
+
+export const EmbeddedWebApps: React.FC = () => {
+  const chatGptOpen = useUIStore((state) => state.isChatGptPageOpen);
+  const deepSeekOpen = useUIStore((state) => state.isDeepSeekPageOpen);
+
+  return (
+    <>
+      <EmbeddedWebApp app={CHATGPT_APP} open={chatGptOpen} onClose={() => useUIStore.getState().setChatGptPageOpen(false)} />
+      <EmbeddedWebApp app={DEEPSEEK_APP} open={deepSeekOpen} onClose={() => useUIStore.getState().setDeepSeekPageOpen(false)} />
+    </>
   );
 };

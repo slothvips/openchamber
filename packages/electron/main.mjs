@@ -101,7 +101,7 @@ import {
   sanitizeHostRelayForStorage,
 } from './desktop-hosts-storage.mjs';
 import { createBrowserPanelAgentActions } from './browser-panel-agent-actions.mjs';
-import { createBrowserPanelWindowOpen, configureChatGptEmbed } from './browser-panel-window-open.mjs';
+import { createBrowserPanelWindowOpen, configureAiChatEmbeds } from './browser-panel-window-open.mjs';
 import { createBrowserPanelChallenges } from './browser-panel-challenges.mjs';
 import { COMMANDS_SAFE_FOR_REMOTE, isSplashColor, parseTrayLocale, redactHostsConfigForRemote } from './remote-page-policy.mjs';
 import { connectDefaultSshInstanceAtStartup, resolveDefaultSshInstanceId } from './startup-ssh.mjs';
@@ -5036,7 +5036,7 @@ app.whenReady().then(async () => {
   });
   nativeTheme.themeSource = readThemeSource();
   registerPackagedUiProtocol();
-  hardenBrowserPanelSession(); keepCameraFromAppWindows({ session: session.defaultSession, log }); void configureChatGptEmbed({ app, session, env: process.env, log });
+  hardenBrowserPanelSession(); keepCameraFromAppWindows({ session: session.defaultSession, log }); void configureAiChatEmbeds({ app, session, env: process.env, log });
   setupAutoUpdater();
 
   applyApplicationMenu();

@@ -1,6 +1,7 @@
 import { applyBrowserPanelUserAgent, browserPanelUserAgentOptions } from './browser-panel-security.mjs';
 
 export const CHATGPT_PARTITION = 'persist:openchamber-chatgpt';
+export const DEEPSEEK_PARTITION = 'persist:openchamber-deepseek';
 const DEFAULT_CHATGPT_PROXY_URL = 'http://127.0.0.1:7897';
 
 export const chatGptProxyConfig = (env = {}) => {
@@ -20,21 +21,26 @@ export const chatGptProxyConfig = (env = {}) => {
   }
 };
 
-export const configureChatGptEmbed = async ({ app, session, env = process.env, log }) => {
-  const chatGptSession = session.fromPartition(CHATGPT_PARTITION);
-  applyBrowserPanelUserAgent(chatGptSession, process.versions.electron, browserPanelUserAgentOptions(app));
-  chatGptSession.setPermissionRequestHandler((_contents, permission, callback) => {
+const hardenEmbeddedSession = ({ app, partitionSession }) => {
+  applyBrowserPanelUserAgent(partitionSession, process.versions.electron, browserPanelUserAgentOptions(app));
+  partitionSession.setPermissionRequestHandler((_contents, permission, callback) => {
     callback(permission === 'clipboard-sanitized-write');
   });
-  chatGptSession.setPermissionCheckHandler((_contents, permission) => permission === 'clipboard-sanitized-write');
-  chatGptSession.setDevicePermissionHandler(() => false);
+  partitionSession.setPermissionCheckHandler((_contents, permission) => permission === 'clipboard-sanitized-write');
+  partitionSession.setDevicePermissionHandler(() => false);
+};
+
+export const configureAiChatEmbeds = async ({ app, session, env = process.env, log }) => {
+  const chatGptSession = session.fromPartition(CHATGPT_PARTITION);
+  hardenEmbeddedSession({ app, partitionSession: chatGptSession });
+  hardenEmbeddedSession({ app, partitionSession: session.fromPartition(DEEPSEEK_PARTITION) });
   const proxy = chatGptProxyConfig(env);
   if (!proxy) return false;
   try {
     await chatGptSession.setProxy(proxy);
     return true;
   } catch (error) {
-    log?.warn?.('[chatgpt-embed] failed to apply proxy', error);
+    log?.warn?.('[ai-chat-embeds] failed to apply proxy', error);
     return false;
   }
 };

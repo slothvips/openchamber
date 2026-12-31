@@ -181,6 +181,7 @@ export interface UIStore {
   archivePageOpenCount: number;
   isUsageStatsPageOpen: boolean;
   isChatGptPageOpen: boolean;
+  isDeepSeekPageOpen: boolean;
   isSourceBoardOpen: boolean;
   isOverviewOpen: boolean;
   openGuestPageId: string | null;
@@ -481,6 +482,7 @@ export interface UIStore {
   setIntegrationsCatalogOpen: (open: boolean) => void;
   setUsageStatsPageOpen: (open: boolean) => void;
   setChatGptPageOpen: (open: boolean) => void;
+  setDeepSeekPageOpen: (open: boolean) => void;
   setSourceBoardOpen: (open: boolean) => void;
   setOverviewOpen: (open: boolean) => void;
   setOpenGuestPage: (id: string | null) => void;

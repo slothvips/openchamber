@@ -47,7 +47,7 @@ import { useSessionListSync } from '@/components/session/sidebar/list/useSession
 import { setChatCovered, setWorkStatusHost } from './rightSlot';
 
 import { ChatView } from '@/components/views/ChatView';
-import { ChatGptEmbed } from '@/components/chatgpt/ChatGptEmbed';
+import { EmbeddedWebApps } from '@/components/webApps/EmbeddedWebApps';
 import { DiagnosticDialogAvailableContext } from '@/lib/diagnostics/dialog-availability';
 import { registerCloseTabTarget } from '@/lib/closeTabTarget';
 
@@ -119,6 +119,7 @@ export const MainLayout: React.FC = () => {
     const isSourceBoardOpen = useUIStore((state) => state.isSourceBoardOpen);
     const isOverviewOpen = useUIStore((state) => state.isOverviewOpen);
     const isChatGptPageOpen = useUIStore((state) => state.isChatGptPageOpen);
+    const isDeepSeekPageOpen = useUIStore((state) => state.isDeepSeekPageOpen);
     const worktreesPageProjectId = useUIStore((state) => state.worktreesPageProjectId);
     const isSpacesPageOpen = useUIStore((state) => state.isolatedSpacesEnabled && state.spacesPageProjectId !== null);
     const isCommandPaletteOpen = useUIStore((state) => state.isCommandPaletteOpen);
@@ -142,7 +143,7 @@ export const MainLayout: React.FC = () => {
     useContextWindowOwner();
     const contextPanelDetached = useContextWindowStore((state) => state.detached);
     const railAtBottom = useUIStore((state) => railDockOf(state.contextSurfaceZones) === 'bottom');
-    const isSurfacePageOpen = isScheduledTasksPageOpen || isArchivePageOpen || isIntegrationsCatalogOpen || isUsageStatsPageOpen || isChatGptPageOpen || isSourceBoardOpen || isOverviewOpen || Boolean(worktreesPageProjectId) || isSpacesPageOpen || isRunOverviewOpen || Boolean(guestPage);
+    const isSurfacePageOpen = isScheduledTasksPageOpen || isArchivePageOpen || isIntegrationsCatalogOpen || isUsageStatsPageOpen || isChatGptPageOpen || isDeepSeekPageOpen || isSourceBoardOpen || isOverviewOpen || Boolean(worktreesPageProjectId) || isSpacesPageOpen || isRunOverviewOpen || Boolean(guestPage);
     const mainRef = React.useRef<HTMLElement | null>(null);
     const pinChatWidth = usePinWidthThroughLayoutAnimation();
     const layoutAnimationMs = useLayoutAnimationMs();
@@ -235,7 +236,7 @@ export const MainLayout: React.FC = () => {
                                             )}
                                             <OnDemand needed={isSourceBoardOpen} load={loadSourceBoardView} onFailure={closeMainSurfaces} />
                                             <ErrorBoundary><OnDemand needed={isOverviewOpen} load={loadOverviewView} onFailure={closeMainSurfaces} /></ErrorBoundary>
-                                            <ChatGptEmbed />
+                                            <EmbeddedWebApps />
                                             <ErrorBoundary><OnDemand needed={Boolean(worktreesPageProjectId)} load={loadWorktreesView} onFailure={closeMainSurfaces} /></ErrorBoundary>
                                             {isSpacesPageOpen ? <ErrorBoundary><OnDemand needed load={loadSpacesView} onFailure={closeMainSurfaces} /></ErrorBoundary> : null}
                                             {guestPage && <div className="absolute inset-0 z-10 bg-background">

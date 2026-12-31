@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CHATGPT_PARTITION, DEEPSEEK_PARTITION, chatGptProxyConfig, configureAiChatEmbeds } from './ai-chat-embeds.mjs';
+
+test('resolves env proxies and falls back to the local mixed port', () => {
+  assert.equal(chatGptProxyConfig({ https_proxy: 'http://127.0.0.1:7897' }).proxyRules, 'http=127.0.0.1:7897;https=127.0.0.1:7897');
+  assert.equal(chatGptProxyConfig({ HTTPS_PROXY: 'http://proxy.test:8080' }).proxyRules, 'http=proxy.test:8080;https=proxy.test:8080');
+  assert.equal(chatGptProxyConfig({ all_proxy: 'socks5h://127.0.0.1:7897' }).proxyRules, 'socks5=127.0.0.1:7897');
+  assert.equal(chatGptProxyConfig({ OPENCHAMBER_CHATGPT_PROXY: 'socks5://127.0.0.1:1080' }).proxyRules, 'socks5=127.0.0.1:1080');
+  assert.equal(chatGptProxyConfig({}).proxyRules, 'http=127.0.0.1:7897;https=127.0.0.1:7897');
+  assert.equal(chatGptProxyConfig({ https_proxy: 'not a url' }), null);
+});
+
+const createSessionHarness = ({ failProxy = false } = {}) => {
+  const calls = [];
+  const session = {
+    fromPartition: (partition) => ({
+      getUserAgent: () => 'Mozilla/5.0 Electron/45.8.1 Chrome/140.0.0.0 Safari/537.36',
+      setUserAgent: (...args) => calls.push({ partition, op: 'userAgent', args }),
+      webRequest: { onBeforeSendHeaders: (...args) => calls.push({ partition, op: 'headers', args }) },
+      setProxy: async (config) => {
+        if (failProxy) throw new Error('bad proxy');
+        calls.push({ partition, op: 'proxy', config });
+      },
+      setPermissionRequestHandler: (handler) => calls.push({ partition, op: 'permissionRequest', handler }),
+      setPermissionCheckHandler: (handler) => calls.push({ partition, op: 'permissionCheck', handler }),
+      setDevicePermissionHandler: (handler) => calls.push({ partition, op: 'devicePermission', handler }),
+    }),
+  };
+  return { calls, session };
+};
+
+test('configures both dedicated AI chat partitions and proxies only ChatGPT', async () => {
+  const { calls, session } = createSessionHarness();
+  const applied = await configureAiChatEmbeds({ app: { getName: () => 'OpenChamber' }, session, env: { https_proxy: 'http://127.0.0.1:7897' } });
+  assert.equal(applied, true);
+  assert.equal(CHATGPT_PARTITION, 'persist:openchamber-chatgpt');
+  assert.equal(DEEPSEEK_PARTITION, 'persist:openchamber-deepseek');
+  const proxyCalls = calls.filter((call) => call.op === 'proxy');
+  assert.equal(proxyCalls.length, 1);
+  assert.equal(proxyCalls[0].partition, CHATGPT_PARTITION);
+  assert.equal(proxyCalls[0].config.proxyRules, 'http=127.0.0.1:7897;https=127.0.0.1:7897');
+  assert.equal(proxyCalls[0].config.proxyBypassRules, '<local>;localhost;127.0.0.1;::1');
+  for (const partition of [CHATGPT_PARTITION, DEEPSEEK_PARTITION]) {
+    assert.ok(calls.some((call) => call.partition === partition && call.op === 'userAgent'));
+    assert.ok(calls.some((call) => call.partition === partition && call.op === 'permissionRequest'));
+    assert.ok(calls.some((call) => call.partition === partition && call.op === 'permissionCheck'));
+    assert.ok(calls.some((call) => call.partition === partition && call.op === 'devicePermission'));
+  }
+  const requestHandler = calls.find((call) => call.partition === DEEPSEEK_PARTITION && call.op === 'permissionRequest').handler;
+  let allowed = null;
+  requestHandler({}, 'clipboard-sanitized-write', (value) => { allowed = value; });
+  assert.equal(allowed, true);
+  requestHandler({}, 'media', (value) => { allowed = value; });
+  assert.equal(allowed, false);
+});
+
+test('logs proxy failures without throwing', async () => {
+  const warnings = [];
+  const { session } = createSessionHarness({ failProxy: true });
+  const applied = await configureAiChatEmbeds({ app: { getName: () => 'OpenChamber' }, session, env: {}, log: { warn: (...args) => warnings.push(args) } });
+  assert.equal(applied, false);
+  assert.equal(warnings.length, 1);
+});
