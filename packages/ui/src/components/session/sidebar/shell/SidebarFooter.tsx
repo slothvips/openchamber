@@ -97,33 +97,44 @@ export function SidebarFooter({
   return (
     <>
     {showRuntimeButtons && isDesktopShell() ? (
-      <div className="flex max-h-56 flex-col gap-0.5 overflow-y-auto px-2.5 pt-2">
-        {embeddedWebApps.map((entry) => {
-          const active = activeEmbeddedWebAppId === entry.id;
-          return (
+      <div className="flex items-center gap-1 px-2.5 pt-2">
+        <div className="scrollbar-none flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain">
+          {embeddedWebApps.map((entry) => {
+            const active = activeEmbeddedWebAppId === entry.id;
+            return (
+              <Tooltip key={entry.id}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => useUIStore.getState().setActiveEmbeddedWebApp(active ? null : entry.id)}
+                    className={cn(
+                      'inline-flex size-[26px] shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground oc-control-focus outline-none',
+                      active && 'bg-interactive-selection text-interactive-selection-foreground hover:bg-interactive-selection hover:text-interactive-selection-foreground',
+                    )}
+                    aria-label={entry.label}
+                    aria-pressed={active}
+                  >
+                    <WebAppIcon app={entry} className="size-4" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="top">{entry.label}</TooltipContent>
+              </Tooltip>
+            );
+          })}
+        </div>
+        <Tooltip>
+          <TooltipTrigger asChild>
             <button
-              key={entry.id}
               type="button"
-              onClick={() => useUIStore.getState().setActiveEmbeddedWebApp(active ? null : entry.id)}
-              className={cn(
-                'flex h-7 w-full shrink-0 items-center gap-2 rounded-md px-2 text-start typography-ui-label text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground oc-control-focus outline-none',
-                active && 'bg-interactive-selection text-interactive-selection-foreground hover:bg-interactive-selection hover:text-interactive-selection-foreground',
-              )}
-              aria-pressed={active}
+              onClick={() => setManagerOpen(true)}
+              className="inline-flex size-[26px] shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground oc-control-focus outline-none"
+              aria-label="管理入口"
             >
-              <WebAppIcon app={entry} className="size-4 shrink-0" />
-              <span className="truncate">{entry.label}</span>
+              <Icon name="add" className="size-4" />
             </button>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setManagerOpen(true)}
-          className="flex h-7 w-full shrink-0 items-center gap-2 rounded-md px-2 text-start typography-ui-label text-muted-foreground transition-colors hover:bg-interactive-hover hover:text-foreground oc-control-focus outline-none"
-        >
-          <Icon name="add" className="size-4 shrink-0" />
-          <span className="truncate">管理入口</span>
-        </button>
+          </TooltipTrigger>
+          <TooltipContent side="top">管理入口</TooltipContent>
+        </Tooltip>
       </div>
     ) : null}
     {showRuntimeButtons && isDesktopShell() ? <WebAppManagerDialog open={managerOpen} onOpenChange={setManagerOpen} /> : null}
