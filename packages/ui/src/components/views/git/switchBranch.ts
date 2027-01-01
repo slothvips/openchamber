@@ -11,20 +11,21 @@ export const checkoutAndReport = async (
   directory: string,
   branch: string,
   { git, toast, t, refresh, isCurrentVisit }: { git: Pick<GitAPI, 'checkoutBranch'>; toast: Toast; t: Translate; refresh: (checkedOut: boolean) => Promise<void>; isCurrentVisit: () => boolean },
-): Promise<void> => {
-  if (!isCurrentVisit()) return;
-  let checkedOut = false;
+): Promise<string | null> => {
+  if (!isCurrentVisit()) return null;
+  let checkedOutBranch: string | null = null;
   try {
     if (!git.checkoutBranch) throw new Error('Branch checkout is unavailable on this runtime');
     const result = await git.checkoutBranch(directory, branch);
-    if (!isCurrentVisit()) return;
-    toast.success(t('gitView.toast.checkedOut', { name: result?.branch || branch }));
-    checkedOut = true;
+    if (!isCurrentVisit()) return null;
+    checkedOutBranch = result?.branch || branch;
+    toast.success(t('gitView.toast.checkedOut', { name: checkedOutBranch }));
   } catch (error) {
-    if (!isCurrentVisit()) return;
+    if (!isCurrentVisit()) return null;
     toast.error(error instanceof Error ? error.message : t('gitView.toast.checkoutFailed', { name: branch }));
   }
-  await refresh(checkedOut);
+  await refresh(checkedOutBranch !== null);
+  return checkedOutBranch;
 };
 
 type DirtySwitchScope = {

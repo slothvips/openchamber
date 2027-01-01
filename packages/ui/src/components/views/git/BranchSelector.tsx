@@ -12,12 +12,25 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from '@/components/ui/command';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Icon } from "@/components/icon/Icon";
 import { MobileOverlayPanel } from '@/components/ui/MobileOverlayPanel';
-import { MobileSheetRow, MobileSheetSearch, MobileSheetSection } from '@/components/ui/MobileSheetList';
+import { MobileSheetRow, MobileSheetSearch, MobileSheetSection, PICKER_SEARCH_INPUT_CLASS } from '@/components/ui/MobileSheetList';
+import {
+  PICKER_EMPTY_CLASS,
+  PICKER_GROUP_HEADER_ICON_CLASS,
+  PICKER_GROUP_HEADER_IDENTITY_CLASS,
+  PICKER_GROUP_HEADER_LABEL_CLASS,
+  PICKER_ROW_CHECK_CLASS,
+  PICKER_ROW_CLASS,
+  PICKER_ROW_CONTENT_CLASS,
+  PICKER_ROW_ICON_CLASS,
+  PICKER_ROW_META_CLASS,
+  PICKER_ROW_NAME_CLASS,
+  PICKER_SEARCH_BAR_CLASS,
+  PICKER_SEARCH_ICON_CLASS,
+} from '@/components/model-picker/pickerListStyles';
 import { rankByQuery } from '@/lib/search/fuzzySearch';
 import { useI18n } from '@/lib/i18n';
 import { useDeviceInfo } from '@/lib/device';
@@ -43,6 +56,13 @@ interface BranchSelectorProps {
   disabled?: boolean;
   directory: string;
   switchBlockedNotice?: string | null;
+  variant?: 'default' | 'footer';
+  triggerClassName?: string;
+  labelClassName?: string;
+  iconClassName?: string;
+  ariaLabel?: string;
+  busy?: boolean;
+  onOpen?: () => void;
 }
 
 export const BranchSelector: React.FC<BranchSelectorProps> = ({
@@ -56,6 +76,13 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
   disabled = false,
   directory,
   switchBlockedNotice = null,
+  variant = 'default',
+  triggerClassName,
+  labelClassName,
+  iconClassName,
+  ariaLabel,
+  busy = false,
+  onOpen,
 }) => {
   const { t } = useI18n();
   const { isMobile } = useDeviceInfo();
@@ -69,9 +96,43 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
   const [unpushedCounts, setUnpushedCounts] = React.useState<Record<string, number>>({});
   const createInputRef = React.useRef<HTMLInputElement>(null);
 
+  const branchLabel = currentBranch || t('gitView.branch.detachedHead');
+  const footerTriggerContent = (
+    <>
+      <Icon name={busy ? 'loader-4' : 'git-branch'} className={cn(iconClassName ?? 'size-4', 'shrink-0', busy && 'animate-spin')} aria-hidden="true" />
+      <span dir="ltr" className={cn(labelClassName ?? 'min-w-0 truncate')}>{branchLabel}</span>
+    </>
+  );
+  const renderFooterTrigger = (onClick?: () => void, expanded?: boolean) => (
+    <button
+      type="button"
+      className={cn(triggerClassName)}
+      disabled={disabled}
+      onClick={onClick}
+      aria-label={ariaLabel ?? branchLabel}
+      aria-haspopup={onClick ? 'dialog' : undefined}
+      aria-expanded={expanded}
+    >
+      {footerTriggerContent}
+    </button>
+  );
+
   const stopDropdownTypeahead = React.useCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();
   }, []);
+
+  const handleSearchKeyDown = React.useCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
+    const { key } = event;
+    if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'Enter' || key === 'Home' || key === 'End' || key === 'Escape') return;
+    event.stopPropagation();
+  }, []);
+
+  const renderGroupHeading = (icon: React.ComponentProps<typeof Icon>['name'], label: string) => (
+    <span className={PICKER_GROUP_HEADER_IDENTITY_CLASS}>
+      <Icon name={icon} className={PICKER_GROUP_HEADER_ICON_CLASS} />
+      <span className={PICKER_GROUP_HEADER_LABEL_CLASS}>{label}</span>
+    </span>
+  );
 
   const sanitizedNewBranch = React.useMemo(
     () => sanitizeBranchNameInput(newBranchName),
@@ -106,13 +167,14 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
 
   const handleCreate = async () => {
     if (!sanitizedNewBranch || isCreating) return;
-    
     setIsCreating(true);
     try {
       await onCreate(sanitizedNewBranch);
       setNewBranchName('');
       setShowCreate(false);
       setIsOpen(false);
+    } catch {
+      return;
     } finally {
       setIsCreating(false);
     }
@@ -175,19 +237,24 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
 
     return (
       <>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="min-w-0 max-w-full justify-start gap-1.5 px-2 py-1"
-          disabled={disabled}
-          onClick={() => setIsOpen(true)}
-        >
-          <Icon name="git-branch" className="size-4" />
-          <span className="min-w-0 truncate text-foreground font-medium text-start">
-            {currentBranch || t('gitView.branch.detachedHead')}
-          </span>
-          <Icon name="arrow-down-s" className="size-4" />
-        </Button>
+        {variant === 'footer' ? renderFooterTrigger(() => {
+          onOpen?.();
+          setIsOpen(true);
+        }, isOpen) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="min-w-0 max-w-full justify-start gap-1.5 px-2 py-1"
+            disabled={disabled}
+            onClick={() => setIsOpen(true)}
+          >
+            <Icon name="git-branch" className="size-4" />
+            <span className="min-w-0 truncate text-foreground font-medium text-start">
+              {currentBranch || t('gitView.branch.detachedHead')}
+            </span>
+            <Icon name="arrow-down-s" className="size-4" />
+          </Button>
+        )}
 
         <MobileOverlayPanel
           open={isOpen}
@@ -221,46 +288,62 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
     <DropdownMenu
       open={isOpen}
       onOpenChange={(open) => {
-        if (open) setMenuMounted(true);
+        if (open) {
+          setMenuMounted(true);
+          onOpen?.();
+        }
         setIsOpen(open);
       }}
       onOpenChangeComplete={(open) => {
         if (!open) setMenuMounted(false);
       }}
     >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="branch-selector__trigger max-w-full justify-start gap-1.5 px-2 py-1"
-              disabled={disabled}
-            >
-              <Icon name="git-branch" className="size-4" />
-              <span className="grid min-w-0 grid-cols-[minmax(0,max-content)]">
-                <span className="truncate font-medium text-foreground text-start">
-                  {currentBranch || t('gitView.branch.detachedHead')}
+      {variant === 'footer' ? (
+        <DropdownMenuTrigger asChild>
+          {renderFooterTrigger()}
+        </DropdownMenuTrigger>
+      ) : (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="branch-selector__trigger max-w-full justify-start gap-1.5 px-2 py-1"
+                disabled={disabled}
+              >
+                <Icon name="git-branch" className="size-4" />
+                <span className="grid min-w-0 grid-cols-[minmax(0,max-content)]">
+                  <span className="truncate font-medium text-foreground text-start">
+                    {currentBranch || t('gitView.branch.detachedHead')}
+                  </span>
                 </span>
-              </span>
-              <Icon name="arrow-down-s" className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent sideOffset={8}>
-          {t('gitView.branch.currentBranchTooltip')}
-        </TooltipContent>
-      </Tooltip>
+                <Icon name="arrow-down-s" className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent sideOffset={8}>
+            {t('gitView.branch.currentBranchTooltip')}
+          </TooltipContent>
+        </Tooltip>
+      )}
 
-      <DropdownMenuContent align="start" className="w-72 p-0 max-h-[min(60vh,var(--available-height))] flex flex-col">
+      <DropdownMenuContent
+        align="start"
+        side={variant === 'footer' ? 'top' : undefined}
+        className="w-[min(424px,calc(100vw-2rem))] p-0 flex flex-col overflow-hidden"
+      >
         {/* external: https://github.com/dip/cmdk#command-commandmenu Disable cmdk filtering to preserve rankByQuery's ordering. */}
         {isOpen || menuMounted ? (
         <Command className="h-full min-h-0" shouldFilter={false}>
           <CommandInput
+            wrapperClassName={cn(PICKER_SEARCH_BAR_CLASS, 'relative h-auto')}
+            leading={<Icon name="search" className={PICKER_SEARCH_ICON_CLASS} aria-hidden="true" />}
             placeholder={t('gitView.branch.searchPlaceholder')}
             value={search}
             onValueChange={setSearch}
-            onKeyDown={stopDropdownTypeahead}
+            onKeyDown={handleSearchKeyDown}
+            className={cn(PICKER_SEARCH_INPUT_CLASS, 'py-1')}
           />
           {switchBlockedNotice ? (
             <div className="flex items-start gap-2 border-b border-edge px-3 py-2">
@@ -268,18 +351,19 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
               <span className="typography-micro text-muted-foreground">{switchBlockedNotice}</span>
             </div>
           ) : null}
-          <CommandList
-          >
-            <CommandEmpty>{t('gitView.branch.empty')}</CommandEmpty>
+          <CommandList>
+            <CommandEmpty className={PICKER_EMPTY_CLASS}>{t('gitView.branch.empty')}</CommandEmpty>
 
             <CommandGroup>
               {!showCreate ? (
-                <CommandItem onSelect={handleShowCreate}>
-                  <Icon name="add" className="size-4" />
-                  <span>{t('gitView.branch.create')}</span>
+                <CommandItem onSelect={handleShowCreate} className={PICKER_ROW_CLASS}>
+                  <div className={PICKER_ROW_CONTENT_CLASS}>
+                    <Icon name="add" className={PICKER_ROW_ICON_CLASS} />
+                    <span className={PICKER_ROW_NAME_CLASS}>{t('gitView.branch.create')}</span>
+                  </div>
                 </CommandItem>
               ) : (
-                <div className="flex items-center gap-1 px-2 py-1.5 rounded-lg">
+                <div className={PICKER_ROW_CLASS}>
                   <input
                     ref={createInputRef}
                     placeholder={t('gitView.branch.newBranchPlaceholder')}
@@ -296,7 +380,7 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
                         handleCancelCreate();
                       }
                     }}
-                    className="flex-1 min-w-0 bg-transparent typography-meta outline-none placeholder:text-muted-foreground"
+                    className={cn(PICKER_ROW_NAME_CLASS, 'min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground')}
                   />
                   <button
                     type="button"
@@ -325,62 +409,48 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
               )}
             </CommandGroup>
 
-            <CommandSeparator />
-
             {recentBranches.filter((branch) => localBranches.includes(branch)).length > 0 ? (
-              <>
-                <CommandGroup heading={t('gitView.branch.recentBranches')}>
-                  {recentBranches.filter((branch) => localBranches.includes(branch)).map((branch) => (
-                    <CommandItem key={`recent-${branch}`} onSelect={() => handleCheckout(branch)}>
-                      <span className="flex flex-1 items-center gap-2 min-w-0">
-                        <span dir="ltr" className="typography-ui-label text-foreground truncate">{branch}</span>
-                        {(() => {
-                          const ahead = unpushedCounts[branch] ?? (branch === currentBranch ? currentBranchAhead : 0);
-                          const aheadLabel = ahead === 1
-                            ? t('gitView.branch.unpushedSingle')
-                            : t('gitView.branch.unpushedPlural', { count: ahead });
-                          return ahead > 0 ? (
-                          <span
-                            className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 typography-micro text-muted-foreground"
-                            title={aheadLabel}
-                            aria-label={aheadLabel}
-                          >
-                            <Icon name="arrow-up" className="size-3" aria-hidden="true" />
-                            <span aria-hidden="true">{ahead}</span>
-                          </span>
-                          ) : null;
-                        })()}
-                      </span>
-                      {currentBranch === branch ? <><span className="sr-only">{t('gitView.branch.currentBadge')}</span><Icon name="check" className="size-4 shrink-0 text-foreground" /></> : null}
+              <CommandGroup heading={renderGroupHeading('time', t('gitView.branch.recentBranches'))}>
+                {recentBranches.filter((branch) => localBranches.includes(branch)).map((branch) => {
+                  const ahead = unpushedCounts[branch] ?? (branch === currentBranch ? currentBranchAhead : 0);
+                  const aheadLabel = ahead === 1
+                    ? t('gitView.branch.unpushedSingle')
+                    : t('gitView.branch.unpushedPlural', { count: ahead });
+                  return (
+                    <CommandItem key={`recent-${branch}`} onSelect={() => handleCheckout(branch)} className={PICKER_ROW_CLASS}>
+                      <div className={PICKER_ROW_CONTENT_CLASS}>
+                        <span dir="ltr" className={PICKER_ROW_NAME_CLASS}>{branch}</span>
+                        {ahead > 0 ? (
+                          <span className={PICKER_ROW_META_CLASS} title={aheadLabel} aria-label={aheadLabel}>↑{ahead}</span>
+                        ) : null}
+                      </div>
+                      {currentBranch === branch ? (
+                        <><span className="sr-only">{t('gitView.branch.currentBadge')}</span><Icon name="check" className={PICKER_ROW_CHECK_CLASS} /></>
+                      ) : null}
                     </CommandItem>
-                  ))}
-                </CommandGroup>
-                <CommandSeparator />
-              </>
+                  );
+                })}
+              </CommandGroup>
             ) : null}
 
-            <CommandGroup heading={t('gitView.branch.localBranches')}>
-              {filteredLocal.map((branch) => (
-                <CommandItem
-                  key={`local-${branch}`}
-                  onSelect={() => handleCheckout(branch)}
-                >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate typography-ui-label text-foreground">
-                      {branch}
-                    </span>
-                    {(branchInfo?.[branch]?.ahead || branchInfo?.[branch]?.behind) && (
-                      <span className="typography-micro text-muted-foreground">
-                        {branchInfo[branch].ahead || 0} ahead ·{' '}
-                        {branchInfo[branch].behind || 0} behind
-                      </span>
-                    )}
-                  </span>
-                  {currentBranch === branch && (
-                    <><span className="sr-only">{t('gitView.branch.currentBadge')}</span><Icon name="check" className="size-4 shrink-0 text-foreground" /></>
-                  )}
-                </CommandItem>
-              ))}
+            <CommandGroup heading={renderGroupHeading('git-branch', t('gitView.branch.localBranches'))}>
+              {filteredLocal.map((branch) => {
+                const ahead = branchInfo?.[branch]?.ahead ?? 0;
+                const behind = branchInfo?.[branch]?.behind ?? 0;
+                return (
+                  <CommandItem key={`local-${branch}`} onSelect={() => handleCheckout(branch)} className={PICKER_ROW_CLASS}>
+                    <div className={PICKER_ROW_CONTENT_CLASS}>
+                      <span className={PICKER_ROW_NAME_CLASS}>{branch}</span>
+                      {ahead > 0 || behind > 0 ? (
+                        <span className={PICKER_ROW_META_CLASS}>{t('gitView.sync.syncCounts', { ahead, behind })}</span>
+                      ) : null}
+                    </div>
+                    {currentBranch === branch ? (
+                      <><span className="sr-only">{t('gitView.branch.currentBadge')}</span><Icon name="check" className={PICKER_ROW_CHECK_CLASS} /></>
+                    ) : null}
+                  </CommandItem>
+                );
+              })}
               {filteredLocal.length === 0 && (
                 <CommandItem disabled className="justify-center">
                   <span className="typography-meta text-muted-foreground">
@@ -390,15 +460,12 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
               )}
             </CommandGroup>
 
-            <CommandSeparator />
-
-            <CommandGroup heading={t('gitView.branch.remoteBranches')}>
+            <CommandGroup heading={renderGroupHeading('cloud', t('gitView.branch.remoteBranches'))}>
               {filteredRemote.map((branch) => (
-                <CommandItem
-                  key={`remote-${branch}`}
-                  onSelect={() => handleCheckout(branch)}
-                >
-                  <span className="typography-ui-label text-foreground">{branch}</span>
+                <CommandItem key={`remote-${branch}`} onSelect={() => handleCheckout(branch)} className={PICKER_ROW_CLASS}>
+                  <div className={PICKER_ROW_CONTENT_CLASS}>
+                    <span className={PICKER_ROW_NAME_CLASS}>{branch}</span>
+                  </div>
                 </CommandItem>
               ))}
               {filteredRemote.length === 0 && (
@@ -409,7 +476,6 @@ export const BranchSelector: React.FC<BranchSelectorProps> = ({
                 </CommandItem>
               )}
             </CommandGroup>
-
           </CommandList>
         </Command>
         ) : null}

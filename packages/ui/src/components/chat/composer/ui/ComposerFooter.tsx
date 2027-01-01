@@ -18,6 +18,7 @@ import { isDictationCaptureSupported } from '@/lib/dictation/use-dictation-audio
 import { ModelControls } from '../../ModelControls';
 import { ComposerActionButtons } from './ComposerActionButtons';
 import { ComposerAttachmentControls, type ComposerTrackerPicker } from './ComposerAttachmentControls';
+import { ComposerBranchControl } from './ComposerBranchControl';
 import { PermissionAutoAcceptButton } from './PermissionAutoAcceptButton';
 import type { PermissionMode } from '@/stores/utils/permissionAutoAccept';
 import type { PermissionModesLock } from '@/stores/usePermissionHookStore';
@@ -32,6 +33,7 @@ interface ComposerFooterProps {
     sessionId: string | null;
     directory?: string;
     newSessionDraftOpen: boolean;
+    draftBranchSwitchAllowed?: boolean;
     messageLength: number;
 
     radius: string;
@@ -46,6 +48,8 @@ interface ComposerFooterProps {
     canAbort: boolean;
     canQueueFollowUp: boolean;
     hasContent: boolean;
+    sessionBusy: boolean;
+    waitingForForm?: boolean;
     permissionMode: PermissionMode;
     isPermissionAutoAcceptInteractive: boolean;
     permissionModesLock: PermissionModesLock | null;
@@ -103,6 +107,7 @@ function ComposerFooterView(props: ComposerFooterProps) {
         sessionId: currentSessionId,
         directory,
         newSessionDraftOpen,
+        draftBranchSwitchAllowed = false,
         messageLength,
         radius: chatInputRadius,
         footerPaddingClass,
@@ -115,6 +120,8 @@ function ComposerFooterView(props: ComposerFooterProps) {
         canAbort,
         canQueueFollowUp,
         hasContent,
+        sessionBusy,
+        waitingForForm = false,
         permissionMode,
         isPermissionAutoAcceptInteractive,
         permissionModesLock,
@@ -156,7 +163,7 @@ function ComposerFooterView(props: ComposerFooterProps) {
     return (
         <div
             className={cn(
-                'bg-transparent flex-shrink-0',
+                'bg-transparent flex-shrink-0 @container/composer-footer',
                 footerPaddingClass,
                 !isMobile && !isVSCode && 'pe-[9px]',
                 isMobile && 'h-12 pe-3.5',
@@ -202,6 +209,18 @@ function ComposerFooterView(props: ComposerFooterProps) {
                                 footerIconButtonClass={footerIconButtonClass}
                                 iconSizeClass={iconSizeClass}
                             /> : null}
+                            <ComposerBranchControl
+                                sessionId={currentSessionId}
+                                directory={directory}
+                                draftOpen={newSessionDraftOpen}
+                                draftBranchSwitchAllowed={draftBranchSwitchAllowed}
+                                isBtw={isBtw}
+                                isVSCode={isVSCode}
+                                sessionBusy={sessionBusy}
+                                waitingForForm={waitingForForm}
+                                footerIconButtonClass={footerIconButtonClass}
+                                iconSizeClass={iconSizeClass}
+                            />
                             {!isBtw ? <div className="flex h-6 w-0 flex-1 flex-wrap content-start items-center overflow-hidden before:h-full empty:hidden @max-[12.1rem]/composer-footer:hidden">
                                 <SessionGoalObjectiveCounter length={messageLength} />
                             </div> : null}
@@ -276,6 +295,18 @@ function ComposerFooterView(props: ComposerFooterProps) {
                             iconSizeClass={iconSizeClass}
                             withTooltip
                         /> : null}
+                        <ComposerBranchControl
+                            sessionId={currentSessionId}
+                            directory={directory}
+                            draftOpen={newSessionDraftOpen}
+                            draftBranchSwitchAllowed={draftBranchSwitchAllowed}
+                            isBtw={isBtw}
+                            isVSCode={isVSCode}
+                            sessionBusy={sessionBusy}
+                            waitingForForm={waitingForForm}
+                            footerIconButtonClass={footerIconButtonClass}
+                            iconSizeClass={iconSizeClass}
+                        />
                         {!isBtw ? <SessionGoalObjectiveCounter length={messageLength} /> : null}
                     </div>
                     <div className={cn('flex items-center flex-1 justify-end', isVSCode ? cn(footerGapClass, 'md:gap-x-3') : 'gap-x-2')} data-dictation-chain="true">

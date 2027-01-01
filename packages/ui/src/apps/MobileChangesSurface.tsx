@@ -24,7 +24,7 @@ import { branchPathRevisions, isBranchScopeAvailable, isBranchScopeDefinitelyUna
 import { CommitSection } from '@/components/views/git/CommitSection';
 import { ConflictDialog } from '@/components/views/git/ConflictDialog';
 import { DirtyBranchSwitchDialog } from '@/components/views/git/DirtyBranchSwitchDialog';
-import { checkoutAndReport, commitAndSwitchBranch, revertAndSwitchBranch } from '@/components/views/git/switchBranch';
+import { commitAndSwitchBranch, revertAndSwitchBranch } from '@/components/views/git/switchBranch';
 import { captureGitActionRuntime } from '@/components/views/git/gitActionRuntime';
 import { GitPanelSyncActions } from '@/components/views/git/GitPanelSyncActions';
 import { gitRequestErrorMessage } from '@/components/views/git/gitRequestErrorMessage';
@@ -68,6 +68,7 @@ import { useGitComparison, type GitComparisonSource } from '@/hooks/useGitCompar
 import { useGitBaseBranchStore } from '@/stores/useGitBaseBranchStore';
 import { usePullRequestSelectionStore } from '@/stores/usePullRequestSelectionStore';
 import { useSessionUIStore } from '@/sync/session-ui-store';
+import { useMobileChangesBranchSwitch } from './useMobileChangesBranchSwitch';
 import { useLastTurnDiff } from '@/components/views/useLastTurnDiff';
 import { ReviewFlowDialog } from '@/components/session/ReviewFlowDialog';
 import { useReviewFlowStart } from '@/components/session/useReviewFlowStart';
@@ -93,7 +94,7 @@ import {
 } from '@/stores/useGitStore';
 import { NestedRepoResolutionStates } from '@/components/views/git/NestedRepoResolutionStates';
 import { GitRepositoryUnreadableState } from '@/components/views/git/GitRepositoryUnreadableState';
-import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
+import { getRuntimeKey } from '@/lib/runtime-switch';
 import { BoundGitNetworkOperationError, GitOperationResultError, runBoundGitNetworkOperation, describeGitSyncOutcome, type GitSyncOutcome } from '@/lib/boundGitNetworkOperation';
 import { useGitOperationRecovery } from '@/components/views/git/useGitOperationRecovery';
 import { GitOperationStatus } from '@/components/views/git/GitOperationStatus';
@@ -578,33 +579,15 @@ export const MobileChangesPane: React.FC<MobileChangesPaneProps> = ({ rootDirect
     [branches],
   );
 
-  const performCheckout = React.useCallback(async (branch: string, isCurrentVisit = captureRuntimeInstance()) => {
-    if (!currentDirectory) return;
-    await checkoutAndReport(currentDirectory, branch.replace(/^remotes\//, ''), { git, toast, t, isCurrentVisit, refresh: () => refreshStatusAndBranches(true, isCurrentVisit) });
-  }, [currentDirectory, git, refreshStatusAndBranches, t]);
-
-  const handleCheckoutBranch = React.useCallback((branch: string) => {
-    const normalized = branch.replace(/^remotes\//, '');
-    if ((status?.files?.length ?? 0) > 0) {
-      setPendingDirtySwitchBranch(normalized);
-      return;
-    }
-    void performCheckout(normalized);
-  }, [performCheckout, status?.files]);
-
-  const handleCreateBranch = React.useCallback(async (branch: string) => {
-    if (!currentDirectory) return;
-    const { inVisit } = captureGitActionRuntime(currentDirectory, git);
-    try {
-      await inVisit(git.createBranch(currentDirectory, branch, currentBranch ?? 'HEAD'));
-      if (!git.checkoutBranch) throw new Error('Branch checkout is unavailable on this runtime');
-      await inVisit(git.checkoutBranch(currentDirectory, branch));
-      await refreshStatusAndBranches();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('gitView.toast.createBranchFailed'));
-      throw error;
-    }
-  }, [currentBranch, currentDirectory, git, refreshStatusAndBranches, t]);
+  const { performCheckout, handleCheckoutBranch, handleCreateBranch } = useMobileChangesBranchSwitch({
+    currentDirectory,
+    rootDirectory,
+    currentSessionId,
+    currentBranch,
+    hasWorkingChanges: (status?.files?.length ?? 0) > 0,
+    refreshStatusAndBranches,
+    setPendingDirtySwitchBranch,
+  });
 
   const refreshRemotes = React.useCallback(async () => {
     if (!currentDirectory) return;

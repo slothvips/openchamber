@@ -11,6 +11,7 @@ import { useGitmojiList } from '@/hooks/useGitmojiList';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { captureRuntimeInstance, getRuntimeKey } from '@/lib/runtime-switch';
 import { normalizePath } from '@/lib/pathNormalization';
+import { useWorktreeBranchCheckoutSync } from './git/useWorktreeBranchCheckoutSync';
 import {
   useGitStore,
   useGitStatus,
@@ -65,7 +66,6 @@ import { useDraftRemoteTarget } from '@/lib/locations/useDraftRemoteTarget';
 import { panelContentDirectory } from '@/lib/spaces/space-creation-requests';
 import { SpacePreparing } from '@/components/session/spaces/SpacePreparing';
 import { useDetectedWorktreeMetadata } from '@/hooks/useDetectedWorktreeRoot';
-import { useSessionWorktreeStore } from '@/sync/session-worktree-store';
 import { getSessionWorktreeRepairActions, getMutationBlockingReasons } from '@/sync/session-worktree-contract';
 import { IntegrateCommitsDialog } from './git/IntegrateCommitsDialog';
 import { useIntegrateConflicts } from './git/useIntegrateConflicts';
@@ -278,9 +278,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
   const publishChooser = useGitPublishChooser({ directory: gitDirectory, branch: status?.current, chooseContributor: contributorDestination.choose });
   const operationRecovery = useGitOperationRecovery(gitDirectory, git, sourceControl);
 
-  const worktreeAttachment = useSessionWorktreeStore((s) =>
-    currentSessionId ? s.getAttachment(currentSessionId) : undefined
-  );
+  const [worktreeAttachment, syncCheckedOutWorktreeBranch] = useWorktreeBranchCheckoutSync(currentSessionId, gitDirectory, currentDirectory);
   const repairActions = worktreeAttachment ? getSessionWorktreeRepairActions(worktreeAttachment) : [];
 
   const authoritativeProjectRoot = worktreeAttachment && !worktreeAttachment.degraded && !worktreeAttachment.legacy
@@ -988,7 +986,8 @@ const GitViewBody: React.FC<GitViewProps> = ({
       toast.success(t('gitView.toast.createdBranch', { name: branchName }));
 
       if (!git.checkoutBranch) throw new Error('Branch checkout is unavailable on this runtime');
-      await inVisit(git.checkoutBranch(gitDirectory, branchName));
+      const checkedOut = await inVisit(git.checkoutBranch(gitDirectory, branchName));
+      syncCheckedOutWorktreeBranch(checkedOut?.branch || branchName);
 
       await inVisit(refreshStatusAndBranches());
       await refreshLog();
@@ -1047,7 +1046,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
 
   const performCheckout = async (branch: string, isCurrentVisit = captureRuntimeInstance()) => {
     if (!gitDirectory) return;
-    await checkoutAndReport(gitDirectory, branch, {
+    const checkedOutBranch = await checkoutAndReport(gitDirectory, branch, {
       git,
       toast,
       t,
@@ -1061,6 +1060,7 @@ const GitViewBody: React.FC<GitViewProps> = ({
         if (isCurrentVisit()) await refreshLog();
       },
     });
+    if (isCurrentVisit()) syncCheckedOutWorktreeBranch(checkedOutBranch);
   };
 
   const handleApplyIdentity = async (profile: GitIdentityProfile) => {

@@ -26,6 +26,36 @@ animation. Do not restore separate draft and session composer branches:
 remounting the editor loses focus and interrupts the transition. Keep the
 existing mobile fixed-position rules unchanged.
 
+### Branch switch in the composer footer
+
+`ComposerBranchControl` sits in the footer's left action group after the goal
+button. It shows for an existing local Git session on the default chat surface,
+for a new-session draft targeting a local project checkout (but not the chat
+target, remote machine, isolated space or pending worktree), and for a worktree
+session whose worktree is blocked so the reason stays visible; btw, mini chat,
+peek, VS Code and runtimes without checkout hide it. A draft switch only checks
+out the selected project directory and does not create session worktree
+metadata. The trigger uses the footer button and `typography-meta` label style:
+the branch name appears when the footer container is wide enough and only the
+branch icon shows on narrow widths, with the full label in its tooltip and
+accessible name even while disabled. It reuses `BranchSelector`'s footer
+variant and the shared checkout helper. A changed tree interrupts the switch
+with the reason in the branch menu and a toast; the composer does not offer
+commit, revert or generated-message actions for it.
+
+While the session is running (`currentSessionPhase !== 'idle'` or auto review is
+active), the composer awaits a permission or question form, or the worktree is
+pending/missing/invalid/attention, the control is disabled with the reason and
+branch label in its tooltip and accessible name. Selecting a branch first reads
+a fresh `git status`; a failed read refuses the switch, a changed tree stops the
+switch and tells the user to resolve changes in Git, and a clean tree checks out
+only the session's effective repository branch. The worktree path and session
+directory never change. After a successful checkout it refreshes status,
+branches and log, updates the
+session's worktree attachment and metadata branch/headState, and refreshes the
+worktree topology. Session and runtime changes during an operation drop its
+result.
+
 ### Session activity
 
 `SessionActivity` collects the live `ActivityItem` entries from the composer

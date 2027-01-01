@@ -38,6 +38,7 @@ import { swallowGestureClick } from '@/lib/swallowGestureClick';
 import { useConfigStore } from '@/stores/useConfigStore';
 import { useModelPickerSectionsStore } from '@/stores/useModelPickerSectionsStore';
 import type { ModelMetadata } from '@/types';
+import * as P from './pickerListStyles';
 
 type ProviderModel = Record<string, unknown> & { id?: string; name?: string };
 
@@ -805,10 +806,7 @@ export const ModelPickerList: React.FC<ModelPickerListProps> = ({
   const captionClassName = sheetCaptions
     ? 'typography-micro font-semibold uppercase tracking-wider'
     : 'typography-meta font-medium';
-  const headerClassName = cn(
-    'text-muted-foreground flex items-center gap-2 px-2 py-1.5',
-    captionClassName,
-  );
+  const headerClassName = cn(P.PICKER_GROUP_HEADER_CLASS, sheetCaptions && captionClassName);
 
   const highlightOnPointer = (event: React.MouseEvent, rowIndex: number) => {
     const nextPosition = { x: event.clientX, y: event.clientY };
@@ -823,11 +821,9 @@ export const ModelPickerList: React.FC<ModelPickerListProps> = ({
   };
 
   const rowHighlightClassName = (isHighlighted: boolean) => cn(
-    'w-full min-h-7 text-start px-2 py-1 rounded-md typography-meta flex items-center gap-2 cursor-pointer [@media(pointer:coarse)]:min-h-11',
-    !disabled && (isHighlighted
-      ? 'bg-interactive-hover forced-colors:outline-solid forced-colors:outline-1 forced-colors:-outline-offset-1'
-      : 'hover:bg-interactive-hover'),
-    disabled && 'cursor-not-allowed opacity-60',
+    P.PICKER_ROW_CLASS,
+    !disabled && (isHighlighted ? P.PICKER_ROW_HIGHLIGHT_CLASS : P.PICKER_ROW_HOVER_CLASS),
+    disabled && P.PICKER_ROW_DISABLED_CLASS,
   );
 
   const describeEntry = React.useCallback((entry: ModelPickerEntry) => ({
@@ -851,9 +847,9 @@ export const ModelPickerList: React.FC<ModelPickerListProps> = ({
           onMouseMove={(event) => highlightOnPointer(event, navIndex)}
           className={rowHighlightClassName(isHighlighted)}
         >
-          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+          <div className={P.PICKER_ROW_CONTENT_CLASS}>
             {action.icon}
-            <span className="font-medium truncate">{action.label}</span>
+            <span className={P.PICKER_ROW_NAME_CLASS}>{action.label}</span>
           </div>
         </div>
       )}
@@ -911,16 +907,16 @@ export const ModelPickerList: React.FC<ModelPickerListProps> = ({
                 shell?.isDragging && 'opacity-60',
               )}
             >
-              <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                {section === 'leading' ? <Icon name="openchamber" className="h-3.5 w-3.5 flex-shrink-0" /> : null}
-                {showProviderLogo ? <ProviderLogo providerId={entry.providerID} className="h-3.5 w-3.5 flex-shrink-0" /> : null}
-                <span id={`${rowId}-name`} className="font-medium truncate">{getModelDisplayName(entry.model)}</span>
+              <div className={P.PICKER_ROW_CONTENT_CLASS}>
+                {section === 'leading' ? <Icon name="openchamber" className={P.PICKER_ROW_ICON_CLASS} /> : null}
+                {showProviderLogo ? <ProviderLogo providerId={entry.providerID} className={P.PICKER_ROW_ICON_CLASS} /> : null}
+                <span id={`${rowId}-name`} className={P.PICKER_ROW_NAME_CLASS}>{getModelDisplayName(entry.model)}</span>
                 {showProviderLogo && providerName ? <span id={`${rowId}-provider`} className="sr-only">{providerName}</span> : null}
-                {contextTokens ? <span id={`${rowId}-context`} className="typography-micro flex-shrink-0 text-muted-foreground">{contextTokens}</span> : null}
+                {contextTokens ? <span id={`${rowId}-context`} className={P.PICKER_ROW_META_CLASS}>{contextTokens}</span> : null}
               </div>
-              {count > 0 ? <span id={`${rowId}-count`} className="typography-micro flex-shrink-0 tabular-nums text-muted-foreground">x{count}</span> : null}
+              {count > 0 ? <span id={`${rowId}-count`} className={P.PICKER_ROW_COUNT_CLASS}>x{count}</span> : null}
               {rowEnd ? <span id={`${rowId}-end`} className="flex">{rowEnd}</span> : null}
-              {isSelected ? <Icon name="check" className="size-4 shrink-0 text-inherit group-hover/row:group-has-[[data-replaces-check]]/row:hidden" /> : null}
+              {isSelected ? <Icon name="check" className={cn(P.PICKER_ROW_CHECK_CLASS, 'group-hover/row:group-has-[[data-replaces-check]]/row:hidden')} /> : null}
               {onToggleFavorite && section !== 'leading' ? (
                 <button
                   type="button"
@@ -1019,7 +1015,7 @@ export const ModelPickerList: React.FC<ModelPickerListProps> = ({
           <ModelPickerNotSelectedRow label={labels.notSelected} selected={!selectedModel} onSelect={onSelectNone} />
         );
       case 'no-results':
-        return <div className="px-2 py-4 text-center typography-meta text-muted-foreground">{(!searching && space?.noResults) || labels.noResults}</div>;
+        return <div className={P.PICKER_EMPTY_CLASS}>{(!searching && space?.noResults) || labels.noResults}</div>;
       case 'action': {
         const action = row.slot === LEADING_ACTION_SLOT ? leadingAction : trailingAction;
         return action ? renderAction(action, row.navIndex) : null;
@@ -1116,7 +1112,7 @@ export const ModelPickerList: React.FC<ModelPickerListProps> = ({
   }, [favoriteSortingEnabled, filteredFavorites, filteredProviders, headerProviderSortingEnabled]);
 
   const list = (
-    <div className="px-1">
+    <div className={P.PICKER_LIST_CLASS}>
       <div
         ref={listRef}
         id={listboxId}
@@ -1134,9 +1130,9 @@ export const ModelPickerList: React.FC<ModelPickerListProps> = ({
 
   return (
     <>
-      <div className="flex items-center gap-2 px-2 py-1 border-b border-edge-muted">
-        <div className="relative min-w-0 flex-1">
-          <Icon name="search" className="absolute inset-s-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+      <div className={P.PICKER_SEARCH_BAR_CLASS}>
+        <div className={P.PICKER_SEARCH_WRAPPER_CLASS}>
+          <Icon name="search" className={P.PICKER_SEARCH_ICON_CLASS} />
           <Input
             ref={searchInputRef}
             type="text"

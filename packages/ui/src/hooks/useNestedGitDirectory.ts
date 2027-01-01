@@ -162,3 +162,17 @@ export const useNestedGitDirectory = (
 
   return { rootIsGitRepo, gitDirectory, nestedRepos, nestedRepoSelection, repositoryOptions, repositoriesKnown, unreadable };
 };
+
+type EnsureStatusGitAPI = Parameters<ReturnType<typeof useGitStore.getState>['ensureStatus']>[1];
+
+export const useEnsureNestedGitStatus = (
+  root: string | null | undefined,
+  gitDirectory: string | null,
+  git: EnsureStatusGitAPI,
+): void => {
+  const ensureStatus = useGitStore((state) => state.ensureStatus);
+  React.useEffect(() => {
+    if (!gitDirectory || gitDirectory === root) return;
+    void ensureStatus(gitDirectory, git);
+  }, [ensureStatus, git, gitDirectory, root]);
+};

@@ -2,7 +2,7 @@
 
 ## Ownership
 
-`ModelPickerList` is the searchable model list every model picker draws: the
+Desktop picker group heading identity/icon styles, search bar and row styles live in `pickerListStyles.ts` and are shared with the Git branch picker so both lists stay visually aligned. `ModelPickerList` is the searchable model list every model picker draws: the
 composer's model menu and its phone sheet, the multi-run model chooser, the
 agent model selector in Settings and the picker an extension asks for
 (`components/layout/GuestModelPicker.tsx`). It owns the rows (Auto, the leading action, Favorites,

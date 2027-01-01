@@ -30,12 +30,12 @@ function Command({
 
 const CommandInput = React.forwardRef<
   React.ComponentRef<typeof CommandPrimitive.Input>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input> & { trailing?: React.ReactNode; leading?: React.ReactNode }
->(({ className, trailing, leading, ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input> & { trailing?: React.ReactNode; leading?: React.ReactNode; wrapperClassName?: string }
+>(({ className, trailing, leading, wrapperClassName, ...props }, ref) => {
   return (
     <div
       data-slot="command-input-wrapper"
-      className="flex h-8 items-center gap-2 border-b px-3"
+      className={cn("flex h-8 items-center gap-2 border-b px-3", wrapperClassName)}
     >
       {leading ?? <Icon name="search" className="size-4 shrink-0 opacity-50" />}
       <CommandPrimitive.Input

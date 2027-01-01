@@ -33,6 +33,20 @@ operation contracts belong to the runtime APIs and source-control modules.
   checkout, so local work cannot silently follow the switch or be lost. Cancel
   leaves the working tree untouched; an empty commit message uses the commit
   panel's generation pipeline.
+- The composer footer reuses `BranchSelector` through its footer variant
+  (adaptive label, optional tooltip, busy icon, `onOpen` refresh hook) and the
+  shared checkout helper. The desktop branch list reuses the model picker's
+  group heading identity/icon styles, search bar and row styling from
+  `pickerListStyles.ts`; group heading spacing and typography still come from
+  `CommandGroup`. That entry switches only the current session's or
+  local project draft's effective directory branch, including a worktree's own
+  branch; it never offers another worktree. It is disabled while the session
+  runs, the composer awaits a permission or question form, or a worktree blocker
+  applies, and it takes a fresh status read before checking out so a stale list
+  or status cannot skip the blocked state. Uncommitted changes stop the switch
+  with a menu notice and toast to resolve them in Git; the composer does not
+  show the Git panel's commit/revert dirty-switch dialog or AI message
+  generation.
 - Revert all, the dirty-branch choices, and the branch, merge, commit, History, Stash and retry, and stash create, apply, pop and drop actions on the desktop and the phone belong to the server visit in which they start. After a switch an action sends no later request and shows no result. Returning to the server does not restart the queue, dispatch an unsent push, start checkout, or publish the old dialog result. A change of transport within the same server keeps the visit. If the client is already back when a stopped write other than a checkout finishes, it refreshes that server's status to show the writes that landed. Losing a relay reply can leave a write running. Its runtime and repository keep a status refresh due until a read can wait for the accepted writes on that server.
 - A dirty-switch push preserves the tracked destination branch even when its
   name differs from the local branch. An upstream outside the available

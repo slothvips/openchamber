@@ -41,6 +41,7 @@ import { ActiveEditorFileSuggestion } from '../../FileAttachment';
 import { withAttachmentChips } from '../../message/parts/attachmentCitationChips';
 import { withSharedPageTitles } from '../referenceLinks';
 import { cn } from '@/lib/utils';
+import { traitsOf } from '@/lib/locations/traits';
 import { shouldPreserveDeferredEnterShift } from '../../composer/keyboardPolicy';
 import { isIMECompositionEvent } from '@/lib/ime';
 import { Icon } from '@/components/icon/Icon';
@@ -73,7 +74,7 @@ type Dependencies = {
     editorState: Pick<ReturnType<typeof useComposerEditorState>, 'composerRef' | 'composerViewStore'>;
     draftText: Pick<ReturnType<typeof useComposerDraftText>, 'composerText' | 'editorValueRevision' | 'editorHistoryRevision'>;
     mobilePanels: Pick<ReturnType<typeof useComposerMobilePanels>, 'mobileControlsPanel' | 'setMobileControlsPanel'>;
-    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'isBtwActive' | 'isBtwPanelVisible' | 'claimAttachmentSlot' | 'messageSelectionActive' | 'currentSessionId' | 'currentSessionDirectoryForSync' | 'currentDirectory' | 'newSessionDraftOpen' | 'inputMode' | 'btwComposerSessionId' | 'snippetDirectory'>;
+    sessionScope: Pick<ReturnType<typeof useComposerSessionScope>, 'isBtwActive' | 'isBtwPanelVisible' | 'claimAttachmentSlot' | 'messageSelectionActive' | 'currentSessionId' | 'currentSessionDirectoryForSync' | 'currentDirectory' | 'newSessionDraftOpen' | 'newSessionDraft' | 'inputMode' | 'btwComposerSessionId' | 'snippetDirectory' | 'hasPendingForm'>;
     sessionLifecycle: Pick<ReturnType<typeof useComposerSessionLifecycle>, 'handleExitBtw' | 'currentSessionPhase' | 'autoReviewRunning'>;
     draftHistory: Pick<ReturnType<typeof useComposerDraftHistory>, 'isPromptHistorySearchOpen' | 'historyValues'>;
     mobileActions: Pick<ReturnType<typeof useComposerMobileActions>, 'mobileCommentActive' | 'mobileComment' | 'pickPromptHistoryCandidate' | 'closePromptHistorySearch' | 'handleDictationSendStart' | 'handleDictationActiveChange'>;
@@ -123,8 +124,8 @@ export function renderComposerForm({
     const { mobileControlsPanel, setMobileControlsPanel } = mobilePanels;
     const {
         isBtwActive, claimAttachmentSlot, messageSelectionActive, currentSessionId,
-        currentSessionDirectoryForSync, currentDirectory, newSessionDraftOpen, inputMode,
-        btwComposerSessionId, snippetDirectory,
+        currentSessionDirectoryForSync, currentDirectory, newSessionDraftOpen, newSessionDraft, inputMode,
+        btwComposerSessionId, snippetDirectory, hasPendingForm,
     } = sessionScope;
     const { handleExitBtw, currentSessionPhase, autoReviewRunning } = sessionLifecycle;
     const { isPromptHistorySearchOpen, historyValues } = draftHistory;
@@ -159,9 +160,17 @@ export function renderComposerForm({
     const { mobileComposerExpanded, mobileShell } = mobile;
     const { attachmentFilenames, languageContext } = language;
     const { hasContent, pendingFirstSend, canAbort, canSend, isPageWaiting } = sendAvailability;
+    const sessionBusy = currentSessionPhase !== 'idle' || autoReviewRunning;
+    const draftBranchSwitchAllowed = newSessionDraftOpen
+        && newSessionDraft.target !== 'chat'
+        && selectedMachineId === null
+        && Boolean(selectedDraftDirectory)
+        && !newSessionDraft.pendingWorktreeRequestId
+        && !newSessionDraft.bootstrapPendingDirectory
+        && !traitsOf(selectedDraftDirectory).isolated;
     const canQueueFollowUp = !pendingFirstSend && hasContent && Boolean(currentSessionId)
         && !isBtwActive && !isPageWaiting && inputMode === 'normal'
-        && (currentSessionPhase !== 'idle' || autoReviewRunning) && (!localCommand || queueableLocalCommand);
+        && sessionBusy && (!localCommand || queueableLocalCommand);
     const { isVSCode } = runtime;
     const { trackerPickers, guestAttachItems, openGuestAttach } = referenceActions;
     const { composerTopRows, contextRows, sessionContextRows, mobileModelAgentRow, modelLineMayRest, videoPending } = rows;
@@ -505,6 +514,7 @@ export function renderComposerForm({
                         sessionId={currentSessionId}
                         directory={currentSessionDirectoryForSync ?? currentDirectory}
                         newSessionDraftOpen={newSessionDraftOpen}
+                        draftBranchSwitchAllowed={draftBranchSwitchAllowed}
                         messageLength={goalObjectiveLength}
                         radius={chatInputRadius}
                         footerPaddingClass={footerPaddingClass}
@@ -517,6 +527,8 @@ export function renderComposerForm({
                         canAbort={canAbort}
                         canQueueFollowUp={canQueueFollowUp}
                         hasContent={Boolean(hasContent)}
+                        sessionBusy={sessionBusy}
+                        waitingForForm={hasPendingForm}
                         permissionMode={shownPermissionMode}
                         permissionModesLock={permissionModesLock}
                         isPermissionAutoAcceptInteractive={isPermissionAutoAcceptInteractive}
