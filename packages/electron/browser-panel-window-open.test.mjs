@@ -15,7 +15,7 @@ const createGuest = ({ opener }) => {
   return guest;
 };
 
-const createHarness = ({ agentSessionId = null } = {}) => {
+const createHarness = ({ agentSessionId = null, embedded = false } = {}) => {
   const windows = [];
   class BrowserWindow {
     constructor(options) {
@@ -43,10 +43,13 @@ const createHarness = ({ agentSessionId = null } = {}) => {
     on: () => {},
     setWindowOpenHandler: (next) => { handler = next; },
   };
+  const external = [];
   const windowOpen = createBrowserPanelWindowOpen({
     BrowserWindow,
     log: { warn: () => {} },
-    isBrowsingSession: () => true,
+    isBrowsingSession: () => !embedded,
+    isEmbeddedWebAppSession: () => embedded,
+    openExternal: (url) => { external.push(url); },
     agentActions: {
       userInput: () => {},
       actingSession: () => (agentSessionId === null ? null : { sessionId: agentSessionId }),
@@ -54,7 +57,7 @@ const createHarness = ({ agentSessionId = null } = {}) => {
   });
   windowOpen.attach(contents);
   const open = (details) => handler({ referrer: { url: '', policy: 'default' }, postBody: undefined, ...details });
-  return { open, windows, sent, windowOpen };
+  return { open, windows, sent, windowOpen, external };
 };
 
 test('a bare window.open that keeps its opener opens a popup window holding the same page', () => {
@@ -103,4 +106,37 @@ test('a window.open with popup features opens a window straight away', () => {
   const guest = createGuest({ opener: { frameToken: 'opener' } });
   answer.createWindow({ ...answer.overrideBrowserWindowOptions, webContents: guest });
   assert.equal(windows.length, 1);
+});
+
+test('an embedded web app noopener link opens in the system browser and closes its throwaway page', async () => {
+  const { open, windows, external, sent } = createHarness({ embedded: true });
+  const answer = open({ url: 'https://example.com/docs', disposition: 'foreground-tab', features: '' });
+  assert.equal(answer.action, 'allow');
+  const guest = createGuest({ opener: null });
+  answer.createWindow({ ...answer.overrideBrowserWindowOptions, webContents: guest });
+  assert.equal(windows.length, 0);
+  assert.deepEqual(external, ['https://example.com/docs']);
+  assert.equal(sent.length, 0);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(guest.destroyed, true);
+});
+
+test('an embedded web app sign-in popup keeps its opener in a popup window', () => {
+  const { open, windows, external } = createHarness({ embedded: true });
+  const answer = open({ url: 'https://accounts.example.com/sign-in', disposition: 'foreground-tab', features: '' });
+  assert.equal(answer.action, 'allow');
+  const guest = createGuest({ opener: { frameToken: 'opener' } });
+  answer.createWindow({ ...answer.overrideBrowserWindowOptions, webContents: guest });
+  assert.equal(windows.length, 1);
+  assert.equal(windows[0].webContents, guest);
+  assert.deepEqual(external, []);
+  assert.equal(guest.destroyed, false);
+});
+
+test('an embedded web app same-window popup stays in the embedded page', () => {
+  const { open, windows, external } = createHarness({ embedded: true });
+  const answer = open({ url: 'https://example.com/settings', disposition: 'default', features: '' });
+  assert.deepEqual(answer, { action: 'deny' });
+  assert.equal(windows.length, 0);
+  assert.deepEqual(external, []);
 });

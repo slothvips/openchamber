@@ -5,11 +5,25 @@ import { embeddedWebAppPartition, type EmbeddedWebApp } from '@/lib/embeddedWebA
 import { useUIStore } from '@/stores/useUIStore';
 import { WebAppIcon } from './WebAppIcon';
 import { useReloadOnWebAppProxyChange, useSyncEmbeddedWebAppProxies } from '@/hooks/useEmbeddedWebAppProxy';
+import { useEmbeddedWebViewHistory } from '@/hooks/useEmbeddedWebViewHistory';
+import { invokeDesktop, isDesktopShell } from '@/lib/desktop';
 
 const EmbeddedWebAppView: React.FC<{ app: EmbeddedWebApp; open: boolean; onClose: () => void }> = ({ app, open, onClose }) => {
   const armedRef = React.useRef(false);
   const webviewRef = React.useRef<WebviewElement | null>(null);
+  const [webviewElement, setWebviewElement] = React.useState<WebviewElement | null>(null);
+  const attachWebview = React.useCallback((node: WebviewElement | null) => {
+    webviewRef.current = node;
+    setWebviewElement(node);
+  }, []);
+  const { canGoBack, canGoForward, currentUrl } = useEmbeddedWebViewHistory(webviewElement);
   useReloadOnWebAppProxyChange(app, () => webviewRef.current?.reload());
+  const externalTarget = currentUrl || app.url;
+  const canOpenExternally = isDesktopShell() && /^https?:\/\//i.test(externalTarget);
+  const openExternally = () => {
+    if (!canOpenExternally) return;
+    void invokeDesktop('desktop_open_external_url', { url: externalTarget }).catch(() => {});
+  };
 
   if (open) armedRef.current = true;
   if (!armedRef.current) return null;
@@ -28,11 +42,44 @@ const EmbeddedWebAppView: React.FC<{ app: EmbeddedWebApp; open: boolean; onClose
             type="button"
             variant="ghost"
             size="xs"
+            className="h-7 w-7 p-0 text-muted-foreground"
+            disabled={!canGoBack}
+            onClick={() => { try { webviewRef.current?.goBack(); } catch { return; } }}
+            aria-label="后退"
+          >
+            <Icon name="arrow-left" className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="h-7 w-7 p-0 text-muted-foreground"
+            disabled={!canGoForward}
+            onClick={() => { try { webviewRef.current?.goForward(); } catch { return; } }}
+            aria-label="前进"
+          >
+            <Icon name="arrow-right" className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
             className="h-7 px-2 text-muted-foreground"
             onClick={() => webviewRef.current?.reload()}
             aria-label={`Reload ${app.label}`}
           >
             <Icon name="refresh" className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="h-7 w-7 p-0 text-muted-foreground"
+            disabled={!canOpenExternally}
+            onClick={openExternally}
+            aria-label="在系统浏览器中打开"
+          >
+            <Icon name="external-link" className="size-3.5" />
           </Button>
           <Button
             type="button"
@@ -47,7 +94,7 @@ const EmbeddedWebAppView: React.FC<{ app: EmbeddedWebApp; open: boolean; onClose
         </div>
       </div>
       <webview
-        ref={webviewRef}
+        ref={attachWebview}
         src={app.url}
         partition={embeddedWebAppPartition(app)}
         // @ts-expect-error @types/react's WebViewHTMLAttributes requires boolean, which React omits from the DOM.

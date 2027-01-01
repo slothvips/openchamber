@@ -1,5 +1,5 @@
 import { browserPanelWindowOpenTarget } from './browser-panel-security.mjs';
-export { configureAiChatEmbeds, configureEmbeddedWebAppSession, configureWebAppProxyForPartition, isEmbeddedWebAppPartition } from './ai-chat-embeds.mjs';
+export { configureAiChatEmbeds, configureEmbeddedWebAppSession, configureWebAppProxyForPartition, isEmbeddedWebAppPartition, isEmbeddedWebAppSession } from './ai-chat-embeds.mjs';
 export { fetchEmbeddedWebAppIcon } from './web-app-icons.mjs';
 
 const BROWSER_PANEL_POPUP_WEB_PREFERENCES = {
@@ -10,7 +10,7 @@ const BROWSER_PANEL_POPUP_WEB_PREFERENCES = {
 
 const PRESS_EVENTS = new Set(['mouseDown', 'rawKeyDown', 'keyDown', 'touchStart', 'gestureTap']);
 
-export const createBrowserPanelWindowOpen = ({ BrowserWindow, log, isBrowsingSession, agentActions }) => {
+export const createBrowserPanelWindowOpen = ({ BrowserWindow, log, isBrowsingSession, agentActions, isEmbeddedWebAppSession = () => false, openExternal = null }) => {
   const popups = new WeakSet();
 
   const loadUrlInsideWebContents = (contents, rawUrl, loadOptions) => {
@@ -102,9 +102,38 @@ export const createBrowserPanelWindowOpen = ({ BrowserWindow, log, isBrowsingSes
     });
     contents.setWindowOpenHandler(({ url, disposition, postBody, referrer }) => {
       const agentAction = agentActions.actingSession(contents);
-      const target = isBrowsingSession(contents.session)
+      const embedded = !isBrowsingSession(contents.session) && isEmbeddedWebAppSession(contents.session);
+      const target = isBrowsingSession(contents.session) || embedded
         ? browserPanelWindowOpenTarget({ url, disposition, hasPostBody: Boolean(postBody), agentActing: agentAction !== null })
         : 'in-place';
+      if (embedded) {
+        if (target === 'popup') {
+          return {
+            action: 'allow',
+            overrideBrowserWindowOptions: popupWindowOptions(contents),
+            createWindow: (options) => openPopup(contents, options, { url, referrer, postBody }),
+          };
+        }
+        if (target === 'tab' || target === 'background-tab') {
+          return {
+            action: 'allow',
+            overrideBrowserWindowOptions: popupWindowOptions(contents),
+            createWindow: (options) => {
+              const guest = options.webContents;
+              if (keepsOpener(guest)) return openPopup(contents, options, { url, referrer, postBody: null });
+              if (openExternal) {
+                void Promise.resolve(openExternal(url)).catch((error) => log.warn('[webview] failed to open external link:', error));
+              }
+              setImmediate(() => {
+                if (!guest.isDestroyed()) guest.close();
+              });
+              return guest;
+            },
+          };
+        }
+        if (target === 'in-place') loadUrlInsideWebContents(contents, url, { httpReferrer: referrer });
+        return { action: 'deny' };
+      }
       if (target === 'agent-tab') {
         openPanelTab(contents, { url, background: true, referrer, sessionId: agentAction.sessionId ?? undefined });
         return { action: 'deny' };

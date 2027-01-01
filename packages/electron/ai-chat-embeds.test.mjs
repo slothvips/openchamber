@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CHATGPT_PARTITION, DEEPSEEK_PARTITION, chatGptProxyConfig, configureAiChatEmbeds, configureEmbeddedWebAppSession, configureWebAppProxyForPartition, isEmbeddedWebAppPartition, webAppProxyConfig } from './ai-chat-embeds.mjs';
+import { CHATGPT_PARTITION, DEEPSEEK_PARTITION, chatGptProxyConfig, configureAiChatEmbeds, configureEmbeddedWebAppSession, configureWebAppProxyForPartition, isEmbeddedWebAppPartition, isEmbeddedWebAppSession, webAppProxyConfig } from './ai-chat-embeds.mjs';
 
 test('resolves env proxies and falls back to the local mixed port', () => {
   assert.equal(chatGptProxyConfig({ https_proxy: 'http://127.0.0.1:7897' }).proxyRules, 'http=127.0.0.1:7897;https=127.0.0.1:7897');
@@ -13,19 +13,25 @@ test('resolves env proxies and falls back to the local mixed port', () => {
 
 const createSessionHarness = ({ failProxy = false } = {}) => {
   const calls = [];
+  const sessions = new Map();
   const session = {
-    fromPartition: (partition) => ({
-      getUserAgent: () => 'Mozilla/5.0 Electron/45.8.1 Chrome/140.0.0.0 Safari/537.36',
-      setUserAgent: (...args) => calls.push({ partition, op: 'userAgent', args }),
-      webRequest: { onBeforeSendHeaders: (...args) => calls.push({ partition, op: 'headers', args }) },
-      setProxy: async (config) => {
-        if (failProxy) throw new Error('bad proxy');
-        calls.push({ partition, op: 'proxy', config });
-      },
-      setPermissionRequestHandler: (handler) => calls.push({ partition, op: 'permissionRequest', handler }),
-      setPermissionCheckHandler: (handler) => calls.push({ partition, op: 'permissionCheck', handler }),
-      setDevicePermissionHandler: (handler) => calls.push({ partition, op: 'devicePermission', handler }),
-    }),
+    fromPartition: (partition) => {
+      if (!sessions.has(partition)) {
+        sessions.set(partition, {
+          getUserAgent: () => 'Mozilla/5.0 Electron/45.8.1 Chrome/140.0.0.0 Safari/537.36',
+          setUserAgent: (...args) => calls.push({ partition, op: 'userAgent', args }),
+          webRequest: { onBeforeSendHeaders: (...args) => calls.push({ partition, op: 'headers', args }) },
+          setProxy: async (config) => {
+            if (failProxy) throw new Error('bad proxy');
+            calls.push({ partition, op: 'proxy', config });
+          },
+          setPermissionRequestHandler: (handler) => calls.push({ partition, op: 'permissionRequest', handler }),
+          setPermissionCheckHandler: (handler) => calls.push({ partition, op: 'permissionCheck', handler }),
+          setDevicePermissionHandler: (handler) => calls.push({ partition, op: 'devicePermission', handler }),
+        });
+      }
+      return sessions.get(partition);
+    },
   };
   return { calls, session };
 };
