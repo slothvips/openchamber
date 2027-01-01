@@ -6,6 +6,7 @@ import { useUIStore } from '@/stores/useUIStore';
 import { WebAppIcon } from './WebAppIcon';
 import { useReloadOnWebAppProxyChange, useSyncEmbeddedWebAppProxies } from '@/hooks/useEmbeddedWebAppProxy';
 import { useEmbeddedWebViewHistory } from '@/hooks/useEmbeddedWebViewHistory';
+import { useEmbeddedWebAppAuthSync } from '@/hooks/useEmbeddedWebAppAuthSync';
 import { invokeDesktop, isDesktopShell } from '@/lib/desktop';
 
 const EmbeddedWebAppView: React.FC<{ app: EmbeddedWebApp; open: boolean; onClose: () => void }> = ({ app, open, onClose }) => {
@@ -17,6 +18,7 @@ const EmbeddedWebAppView: React.FC<{ app: EmbeddedWebApp; open: boolean; onClose
     setWebviewElement(node);
   }, []);
   const { canGoBack, canGoForward, currentUrl } = useEmbeddedWebViewHistory(webviewElement);
+  const authReady = useEmbeddedWebAppAuthSync(app, open, () => { try { webviewRef.current?.reload(); } catch { return; } });
   useReloadOnWebAppProxyChange(app, () => webviewRef.current?.reload());
   const externalTarget = currentUrl || app.url;
   const canOpenExternally = isDesktopShell() && /^https?:\/\//i.test(externalTarget);
@@ -93,14 +95,18 @@ const EmbeddedWebAppView: React.FC<{ app: EmbeddedWebApp; open: boolean; onClose
           </Button>
         </div>
       </div>
-      <webview
-        ref={attachWebview}
-        src={app.url}
-        partition={embeddedWebAppPartition(app)}
-        // @ts-expect-error @types/react's WebViewHTMLAttributes requires boolean, which React omits from the DOM.
-        allowpopups="true"
-        style={{ flex: 1, width: '100%', minHeight: 0, border: 'none' }}
-      />
+      {authReady ? (
+        <webview
+          ref={attachWebview}
+          src={app.url}
+          partition={embeddedWebAppPartition(app)}
+          // @ts-expect-error @types/react's WebViewHTMLAttributes requires boolean, which React omits from the DOM.
+          allowpopups="true"
+          style={{ flex: 1, width: '100%', minHeight: 0, border: 'none' }}
+        />
+      ) : (
+        <div className="flex flex-1 items-center justify-center typography-ui-label text-muted-foreground">正在同步登录态…</div>
+      )}
     </div>
   );
 };

@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   DEFAULT_EMBEDDED_WEB_APPS,
   EMBEDDED_WEB_APPS_MAX,
@@ -19,6 +20,7 @@ import {
   createEmbeddedWebAppId,
   createEmbeddedWebAppProxyId,
   effectiveEmbeddedWebAppProxy,
+  embeddedWebAppPartition,
   embeddedWebAppProxyLabel,
   findEmbeddedWebAppProxyProfile,
   hasEmbeddedWebAppUrl,
@@ -29,6 +31,13 @@ import {
   type EmbeddedWebAppProxyProfile,
 } from '@/lib/embeddedWebApps';
 import { useUIStore } from '@/stores/useUIStore';
+import { invokeDesktop, isDesktopShell } from '@/lib/desktop';
+import {
+  isEmbeddedWebAppAutoAuthSyncEnabled,
+  notifyEmbeddedWebAppAuthSynced,
+  setEmbeddedWebAppAutoAuthSyncEnabled,
+  type EmbeddedWebAppAuthSyncResult,
+} from '@/lib/embeddedWebAppAuthSync';
 import { WebAppIcon } from './WebAppIcon';
 
 const PRESETS: readonly EmbeddedWebApp[] = DEFAULT_EMBEDDED_WEB_APPS;
@@ -43,6 +52,12 @@ const proxySelectionFor = (proxy: EmbeddedWebAppProxy, profiles: readonly Embedd
 const appUsesProxyUrl = (app: EmbeddedWebApp, targetUrl: string): boolean => {
   const proxy = effectiveEmbeddedWebAppProxy(app);
   return proxy.mode === 'custom' && normalizeEmbeddedWebAppProxyUrl(proxy.url ?? '') === targetUrl;
+};
+
+const syncErrorMessage = (result: EmbeddedWebAppAuthSyncResult): string => {
+  if (result.reason === 'keychain-unavailable') return result.message ?? '需要授权访问钥匙串中的 ego lite 密钥';
+  if (result.reason === 'unsupported-platform') return '当前系统暂不支持从 ego lite 同步登录态';
+  return result.message ?? '同步失败，请重试';
 };
 
 export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open: boolean) => void }> = ({ open, onOpenChange }) => {
@@ -63,6 +78,9 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
   const [proxyLabel, setProxyLabel] = React.useState('');
   const [proxyFormUrl, setProxyFormUrl] = React.useState('');
   const [proxyError, setProxyError] = React.useState<string | null>(null);
+  const [autoAuthSync, setAutoAuthSync] = React.useState(() => isEmbeddedWebAppAutoAuthSyncEnabled());
+  const [syncingId, setSyncingId] = React.useState<string | null>(null);
+  const [syncFeedback, setSyncFeedback] = React.useState<{ text: string; error: boolean } | null>(null);
 
   const resetForm = () => {
     setEditingId(null);
@@ -161,6 +179,40 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
   const removeApp = (id: string) => {
     if (editingId === id) resetForm();
     setApps(useUIStore.getState().embeddedWebApps.filter((app) => app.id !== id));
+  };
+
+  const syncAppAuth = async (app: EmbeddedWebApp) => {
+    if (!isDesktopShell()) {
+      setSyncFeedback({ text: syncErrorMessage({ ok: false, matched: 0, imported: 0, skipped: 0, failed: 0, reason: 'unsupported-platform' }), error: true });
+      return;
+    }
+    setSyncingId(app.id);
+    setSyncFeedback(null);
+    try {
+      const result = await invokeDesktop<EmbeddedWebAppAuthSyncResult>('desktop_sync_web_app_cookies', {
+        url: app.url,
+        partition: embeddedWebAppPartition(app),
+        mode: 'force',
+      });
+      if (!result?.ok) {
+        setSyncFeedback({ text: syncErrorMessage(result ?? { ok: false, matched: 0, imported: 0, skipped: 0, failed: 0 }), error: true });
+        return;
+      }
+      if (result.matched === 0) {
+        setSyncFeedback({ text: `ego lite 中没有找到 ${app.label} 的登录态`, error: true });
+        return;
+      }
+      if (result.imported === 0 && result.failed > 0) {
+        setSyncFeedback({ text: `同步失败（${result.failed} 个 Cookie 无法写入）`, error: true });
+        return;
+      }
+      setSyncFeedback({ text: `已从 ego lite 同步 ${result.imported} 个 Cookie${result.failed > 0 ? `，${result.failed} 个失败` : ''}`, error: false });
+      if (result.imported > 0) notifyEmbeddedWebAppAuthSynced(app.id);
+    } catch {
+      setSyncFeedback({ text: '同步失败，请重试', error: true });
+    } finally {
+      setSyncingId(null);
+    }
   };
 
   const startAddingProxy = () => {
@@ -266,6 +318,18 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
           })}
         </div>
 
+        <label className="flex items-center gap-2 typography-ui-label text-muted-foreground">
+          <Checkbox
+            checked={autoAuthSync}
+            onChange={(checked) => {
+              setAutoAuthSync(checked);
+              setEmbeddedWebAppAutoAuthSyncEnabled(checked);
+            }}
+            ariaLabel="自动从 ego lite 同步登录态"
+          />
+          <span>自动从 ego lite 补充登录态（新入口首次打开时）</span>
+        </label>
+
         <form onSubmit={submitForm} className="flex flex-col gap-2">
           <div className="typography-ui-label font-medium text-foreground">{editingId ? '编辑入口' : '添加入口'}</div>
           <div className="flex flex-col gap-1">
@@ -355,6 +419,17 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
                       variant="ghost"
                       size="xs"
                       className="h-7 w-7 p-0 text-muted-foreground"
+                      disabled={syncingId === app.id || !isDesktopShell()}
+                      onClick={() => void syncAppAuth(app)}
+                      aria-label={`从 ego lite 同步 ${app.label} 的登录态`}
+                    >
+                      <Icon name={syncingId === app.id ? 'loader-4' : 'refresh'} className={syncingId === app.id ? 'size-4 motion-safe:animate-spin' : 'size-4'} />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-7 w-7 p-0 text-muted-foreground"
                       onClick={() => startEditing(app)}
                       aria-label={`编辑 ${app.label}`}
                     >
@@ -375,6 +450,11 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
               })}
             </div>
           )}
+          {syncFeedback ? (
+            <p role={syncFeedback.error ? 'alert' : 'status'} className={syncFeedback.error ? 'typography-ui-label text-[var(--status-error)]' : 'typography-ui-label text-muted-foreground'}>
+              {syncFeedback.text}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-1">

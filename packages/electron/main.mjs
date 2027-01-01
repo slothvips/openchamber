@@ -101,7 +101,7 @@ import {
   sanitizeHostRelayForStorage,
 } from './desktop-hosts-storage.mjs';
 import { createBrowserPanelAgentActions } from './browser-panel-agent-actions.mjs';
-import { createBrowserPanelWindowOpen, configureAiChatEmbeds, configureEmbeddedWebAppSession, configureWebAppProxyForPartition, fetchEmbeddedWebAppIcon, isEmbeddedWebAppPartition } from './browser-panel-window-open.mjs';
+import { createBrowserPanelWindowOpen, configureAiChatEmbeds, configureEmbeddedWebAppSession, configureWebAppProxyForPartition, fetchEmbeddedWebAppIcon, isEmbeddedWebAppPartition, syncEmbeddedWebAppCookies } from './browser-panel-window-open.mjs';
 import { createBrowserPanelChallenges } from './browser-panel-challenges.mjs';
 import { COMMANDS_SAFE_FOR_REMOTE, isSplashColor, parseTrayLocale, redactHostsConfigForRemote } from './remote-page-policy.mjs';
 import { connectDefaultSshInstanceAtStartup, resolveDefaultSshInstanceId } from './startup-ssh.mjs';
@@ -4164,7 +4164,7 @@ const handleInvoke = async (browserWindow, command, args = {}, senderWebContents
 
     case 'desktop_get_window_pinned': return { pinned: Boolean(browserWindow?.__ocPinned) };
     case 'desktop_configure_web_app_proxy': return configureWebAppProxyForPartition({ session, args, log });
-    case 'desktop_fetch_web_app_icon': return fetchEmbeddedWebAppIcon({ session, args });
+    case 'desktop_fetch_web_app_icon': return fetchEmbeddedWebAppIcon({ session, args }); case 'desktop_sync_web_app_cookies': return syncEmbeddedWebAppCookies({ session, args, log, recordPath: path.join(app.getPath('userData'), 'embedded-web-app-auth-sync.json') });
 
     case 'desktop_take_pending_host_actions':
       if (!browserWindow || !state.mainWindow || browserWindow.id !== state.mainWindow.id) return [];
