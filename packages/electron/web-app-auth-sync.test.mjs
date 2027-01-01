@@ -234,3 +234,63 @@ test('reports missing matches and keychain failures without writing a sync recor
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('does not record a failed sync, so auto mode retries next time', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-auth-sync-'));
+  try {
+    const egoRoot = path.join(root, 'ego');
+    const future = chromeTime(Date.now() / 1000 + 3600);
+    createCookieDb(path.join(egoRoot, 'Profile 1', 'Cookies'), [
+      { hostKey: '.linux.do', name: 'good', encryptedHex: encryptCookie({ hostKey: '.linux.do', value: 'token' }), expiresUtc: future, hasExpires: true, isPersistent: true, secure: true },
+      { hostKey: '.linux.do', name: 'unsupported', encryptedHex: Buffer.from('v20-not-decryptable').toString('hex'), expiresUtc: future, hasExpires: true, isPersistent: true, secure: true },
+    ]);
+    const recordPath = path.join(root, 'state', 'auth-sync.json');
+    let stored = [];
+    const session = {
+      fromPartition: () => ({
+        cookies: {
+          get: async () => stored,
+          set: async (details) => {
+            stored = [...stored, { domain: details.domain || new URL(details.url).hostname, hostOnly: !details.domain, name: details.name, path: details.path }];
+          },
+        },
+      }),
+    };
+    const args = { url: 'https://linux.do/', partition: 'persist:openchamber-webapp-linuxdo', mode: 'auto' };
+    const deps = { platform: 'darwin', egoRoot, getKeychainSecret: async () => SECRET };
+    const first = await syncEmbeddedWebAppCookies({ session, args, log: { info: () => {}, warn: () => {} }, recordPath, deps });
+    assert.equal(first.imported, 1);
+    assert.equal(first.failed, 1);
+    assert.equal(fs.existsSync(recordPath), false);
+    const second = await syncEmbeddedWebAppCookies({ session, args, log: { info: () => {}, warn: () => {} }, recordPath, deps });
+    assert.notEqual(second.reason, 'already-synced');
+    assert.equal(second.failed, 1);
+    assert.equal(fs.existsSync(recordPath), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('refuses to overwrite cookies when the partition cookie store cannot be read', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-auth-sync-'));
+  try {
+    const egoRoot = path.join(root, 'ego');
+    createCookieDb(path.join(egoRoot, 'Profile 1', 'Cookies'), [
+      { hostKey: '.linux.do', name: '_t', encryptedHex: encryptCookie({ hostKey: '.linux.do', value: 'token' }), expiresUtc: 0, hasExpires: false, isPersistent: false, secure: true },
+    ]);
+    let setCalled = false;
+    const session = { fromPartition: () => ({ cookies: { get: async () => { throw new Error('db locked'); }, set: async () => { setCalled = true; } } }) };
+    const result = await syncEmbeddedWebAppCookies({
+      session,
+      args: { url: 'https://linux.do/', partition: 'persist:openchamber-webapp-linuxdo', mode: 'auto' },
+      log: { info: () => {}, warn: () => {} },
+      recordPath: path.join(root, 'record.json'),
+      deps: { platform: 'darwin', egoRoot, getKeychainSecret: async () => SECRET },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, 'target-unavailable');
+    assert.equal(setCalled, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

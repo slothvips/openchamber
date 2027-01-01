@@ -144,7 +144,11 @@ export const fetchEmbeddedWebAppIcon = async ({ session, args }) => {
   const request = fetchIconUncached({ session, url, partition, proxy })
     .catch(() => ({ dataUrl: null }))
     .then((result) => {
-      if (iconCache.size >= MAX_CACHE_ENTRIES) {
+      if (!result.dataUrl) {
+        iconCache.delete(cacheKey);
+        return result;
+      }
+      if (iconCache.size > MAX_CACHE_ENTRIES) {
         const oldest = iconCache.keys().next().value;
         if (oldest) iconCache.delete(oldest);
       }

@@ -16,6 +16,7 @@ const KEYCHAIN_RETRY_DELAY_MS = 60_000;
 const keyCache = new Map();
 let cachedSecret = '';
 let keychainFailedAt = 0;
+let keychainPromise = null;
 
 const syncRequestSchema = z.object({
   url: z.string().min(1),
@@ -219,6 +220,7 @@ const readProfileCookies = (dbPath) => {
   let db;
   try {
     db = new DatabaseSync(dbPath, { readOnly: true });
+    db.exec('PRAGMA busy_timeout = 1000');
     const rows = db.prepare(`
       SELECT host_key, name, value, hex(encrypted_value) AS encrypted_hex, path, CAST(expires_utc AS TEXT) AS expires_utc,
              is_secure, is_httponly, samesite, has_expires, is_persistent, top_frame_site_key, source_scheme
@@ -258,24 +260,27 @@ const findEgoCookies = ({ egoRoot, url, nowMs = Date.now() }) => {
 const getKeychainSecret = async (deps = {}, forceRetry = false) => {
   if (deps.getKeychainSecret) return deps.getKeychainSecret();
   if (cachedSecret) return cachedSecret;
+  if (keychainPromise) return keychainPromise;
   if (!forceRetry && keychainFailedAt && Date.now() - keychainFailedAt < KEYCHAIN_RETRY_DELAY_MS) {
     throw new Error('Keychain access was denied recently');
   }
-  try {
-    const { stdout } = await execFileAsync('/usr/bin/security', ['find-generic-password', '-s', EGO_KEYCHAIN_SERVICE, '-w'], {
-      timeout: 60_000,
-      maxBuffer: 4096,
-      encoding: 'utf8',
-    });
+  keychainPromise = execFileAsync('/usr/bin/security', ['find-generic-password', '-s', EGO_KEYCHAIN_SERVICE, '-w'], {
+    timeout: 60_000,
+    maxBuffer: 4096,
+    encoding: 'utf8',
+  }).then(({ stdout }) => {
     const secret = String(stdout || '').trim();
     if (!secret) throw new Error('Empty keychain secret');
     cachedSecret = secret;
     keychainFailedAt = 0;
     return secret;
-  } catch (error) {
+  }).catch((error) => {
     keychainFailedAt = Date.now();
     throw error;
-  }
+  }).finally(() => {
+    keychainPromise = null;
+  });
+  return keychainPromise;
 };
 
 const recordFileSchema = z.object({
@@ -357,11 +362,12 @@ export const syncEmbeddedWebAppCookies = async ({ session, args, log, recordPath
     decoded.push({ row, value });
   }
   const partitionSession = session.fromPartition(partition);
-  let targetCookies = [];
+  let targetCookies;
   try {
     targetCookies = await partitionSession.cookies.get({});
   } catch (error) {
     log?.warn?.('[web-app-auth-sync] could not read existing partition cookies', error?.message);
+    return { ok: false, reason: 'target-unavailable', message: '无法读取内嵌网页的 Cookie 存储', matched: found.cookies.length, imported: 0, skipped: 0, failed: 0 };
   }
   const plan = planCookieSync({ sourceCookies: decoded, targetCookies, mode });
   let imported = 0;
@@ -374,7 +380,7 @@ export const syncEmbeddedWebAppCookies = async ({ session, args, log, recordPath
       log?.warn?.('[web-app-auth-sync] could not set cookie', item.details.name, error?.message);
     }
   }
-  if (decoded.length > 0) {
+  if (failed === 0 && (imported > 0 || plan.skipped > 0)) {
     record.version = SYNC_RECORD_VERSION;
     record.apps[partition] = { url: normalizedUrl, syncedAt: new Date().toISOString() };
     writeRecordFile(recordPath, record);

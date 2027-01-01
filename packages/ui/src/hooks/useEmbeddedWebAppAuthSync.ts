@@ -27,9 +27,9 @@ export const useEmbeddedWebAppAuthSync = (
 
   React.useEffect(() => {
     if (!open || !isDesktopShell()) return;
-    if (readyKeyRef.current === key) return;
+    const alreadyReady = readyKeyRef.current === key;
     if (!isEmbeddedWebAppAutoAuthSyncEnabled()) {
-      markReady(key);
+      if (!alreadyReady) markReady(key);
       return;
     }
     let cancelled = false;
@@ -38,10 +38,12 @@ export const useEmbeddedWebAppAuthSync = (
       url: app.url,
       partition,
       mode: 'auto',
-    }).then(() => {
-      if (!cancelled) markReady(key);
+    }).then((result) => {
+      if (cancelled) return;
+      if (!alreadyReady) markReady(key);
+      else if (result?.ok && result.imported > 0) reloadRef.current();
     }).catch(() => {
-      if (!cancelled) markReady(key);
+      if (!cancelled && !alreadyReady) markReady(key);
     });
     return () => {
       cancelled = true;

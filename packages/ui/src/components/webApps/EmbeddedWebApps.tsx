@@ -18,8 +18,9 @@ const EmbeddedWebAppView: React.FC<{ app: EmbeddedWebApp; open: boolean; onClose
     setWebviewElement(node);
   }, []);
   const { canGoBack, canGoForward, currentUrl } = useEmbeddedWebViewHistory(webviewElement);
-  const authReady = useEmbeddedWebAppAuthSync(app, open, () => { try { webviewRef.current?.reload(); } catch { return; } });
-  useReloadOnWebAppProxyChange(app, () => webviewRef.current?.reload());
+  const reloadWebView = React.useCallback(() => { try { webviewRef.current?.reload(); } catch { return; } }, []);
+  const authReady = useEmbeddedWebAppAuthSync(app, open, reloadWebView);
+  useReloadOnWebAppProxyChange(app, reloadWebView);
   const externalTarget = currentUrl || app.url;
   const canOpenExternally = isDesktopShell() && /^https?:\/\//i.test(externalTarget);
   const openExternally = () => {
@@ -67,7 +68,7 @@ const EmbeddedWebAppView: React.FC<{ app: EmbeddedWebApp; open: boolean; onClose
             variant="ghost"
             size="xs"
             className="h-7 px-2 text-muted-foreground"
-            onClick={() => webviewRef.current?.reload()}
+            onClick={reloadWebView}
             aria-label={`Reload ${app.label}`}
           >
             <Icon name="refresh" className="size-3.5" />
