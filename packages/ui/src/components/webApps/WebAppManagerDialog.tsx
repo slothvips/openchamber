@@ -12,7 +12,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-  DEFAULT_EMBEDDED_WEB_APPS,
   EMBEDDED_WEB_APPS_MAX,
   EMBEDDED_WEB_APP_LABEL_MAX,
   EMBEDDED_WEB_APP_PROXY_LABEL_MAX,
@@ -23,7 +22,6 @@ import {
   embeddedWebAppPartition,
   embeddedWebAppProxyLabel,
   findEmbeddedWebAppProxyProfile,
-  hasEmbeddedWebAppUrl,
   normalizeEmbeddedWebAppProxyUrl,
   normalizeEmbeddedWebAppUrl,
   type EmbeddedWebApp,
@@ -39,8 +37,6 @@ import {
   type EmbeddedWebAppAuthSyncResult,
 } from '@/lib/embeddedWebAppAuthSync';
 import { WebAppIcon } from './WebAppIcon';
-
-const PRESETS: readonly EmbeddedWebApp[] = DEFAULT_EMBEDDED_WEB_APPS;
 
 const inputClassName = 'h-8 rounded-md border border-border/60 bg-[var(--surface-elevated)] px-2.5 typography-ui-label text-foreground outline-none oc-control-focus';
 const proxySelectionFor = (proxy: EmbeddedWebAppProxy, profiles: readonly EmbeddedWebAppProxyProfile[]): string => {
@@ -97,21 +93,6 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
     setProxyLabel('');
     setProxyFormUrl('');
     setProxyError(null);
-  };
-
-  const addPreset = (preset: EmbeddedWebApp) => {
-    const current = useUIStore.getState().embeddedWebApps;
-    if (current.length >= EMBEDDED_WEB_APPS_MAX) {
-      setError(`最多添加 ${EMBEDDED_WEB_APPS_MAX} 个入口`);
-      return;
-    }
-    if (hasEmbeddedWebAppUrl(current, preset.url)) {
-      setError('该网址已添加');
-      return;
-    }
-    const id = !current.some((app) => app.id === preset.id) ? preset.id : createEmbeddedWebAppId();
-    setApps([...current, { ...preset, id, proxy: effectiveEmbeddedWebAppProxy(preset) }]);
-    setError(null);
   };
 
   const readProxyFromForm = (): EmbeddedWebAppProxy | null => {
@@ -297,26 +278,6 @@ export const WebAppManagerDialog: React.FC<{ open: boolean; onOpenChange: (open:
           <DialogTitle>管理网页入口</DialogTitle>
           <DialogDescription>添加入口后可点击左侧栏图标打开内嵌网页；每个入口保留自己的登录状态，可随时编辑名称、网址和代理。</DialogDescription>
         </DialogHeader>
-
-        <div className="flex flex-wrap gap-1.5">
-          {PRESETS.map((preset) => {
-            const added = hasEmbeddedWebAppUrl(apps, preset.url);
-            return (
-              <Button
-                key={preset.id}
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={added}
-                onClick={() => addPreset(preset)}
-              >
-                <WebAppIcon app={preset} className="size-3.5" />
-                {preset.label}
-                {added ? '（已添加）' : ''}
-              </Button>
-            );
-          })}
-        </div>
 
         <label className="flex items-center gap-2 typography-ui-label text-muted-foreground">
           <Checkbox
