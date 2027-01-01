@@ -101,7 +101,7 @@ import {
   sanitizeHostRelayForStorage,
 } from './desktop-hosts-storage.mjs';
 import { createBrowserPanelAgentActions } from './browser-panel-agent-actions.mjs';
-import { createBrowserPanelWindowOpen, configureAiChatEmbeds, configureEmbeddedWebAppSession, configureWebAppProxyForPartition, fetchEmbeddedWebAppIcon, isEmbeddedWebAppPartition, isEmbeddedWebAppSession } from './browser-panel-window-open.mjs';
+import { createBrowserPanelWindowOpen, configureAiChatEmbeds, configureEmbeddedWebAppSession, configureWebAppProxyForPartition, fetchEmbeddedWebAppIcon, isEmbeddedWebAppPartition } from './browser-panel-window-open.mjs';
 import { createBrowserPanelChallenges } from './browser-panel-challenges.mjs';
 import { COMMANDS_SAFE_FOR_REMOTE, isSplashColor, parseTrayLocale, redactHostsConfigForRemote } from './remote-page-policy.mjs';
 import { connectDefaultSshInstanceAtStartup, resolveDefaultSshInstanceId } from './startup-ssh.mjs';
@@ -832,7 +832,7 @@ const browserPanelDriver = createBrowserPanelDriver({
 });
 
 const browserPanelAgentActions = createBrowserPanelAgentActions();
-const browserPanelWindowOpen = createBrowserPanelWindowOpen({ BrowserWindow, log, isBrowsingSession, agentActions: browserPanelAgentActions, isEmbeddedWebAppSession, openExternal: (url) => shell.openExternal(url) });
+const browserPanelWindowOpen = createBrowserPanelWindowOpen({ BrowserWindow, log, isBrowsingSession, agentActions: browserPanelAgentActions });
 const isBrowserPanelPopup = browserPanelWindowOpen.isBrowserPanelPopup;
 const browserAgentActionSchema = z.object({ active: z.boolean(), sessionId: z.string().min(1).max(256).nullable().optional() });
 

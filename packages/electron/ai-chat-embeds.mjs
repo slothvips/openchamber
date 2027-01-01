@@ -4,7 +4,6 @@ import { applyBrowserPanelUserAgent, browserPanelUserAgentOptions } from './brow
 export const CHATGPT_PARTITION = 'persist:openchamber-chatgpt';
 export const DEEPSEEK_PARTITION = 'persist:openchamber-deepseek';
 const CUSTOM_WEB_APP_PARTITION_PATTERN = /^persist:openchamber-webapp-[A-Za-z0-9_-]{1,64}$/;
-const embeddedSessions = new WeakSet();
 const DEFAULT_CHATGPT_PROXY_URL = 'http://127.0.0.1:7897';
 
 const proxyUrlConfig = (raw) => {
@@ -48,7 +47,6 @@ export const webAppProxyConfig = (proxy) => {
 export const isEmbeddedWebAppPartition = (partition) => (
   partition === CHATGPT_PARTITION || partition === DEEPSEEK_PARTITION || CUSTOM_WEB_APP_PARTITION_PATTERN.test(partition)
 );
-export const isEmbeddedWebAppSession = (candidate) => Boolean(candidate) && embeddedSessions.has(candidate);
 
 const hardenEmbeddedSession = ({ app, partitionSession, preferChinese = false }) => {
   const options = browserPanelUserAgentOptions(app);
@@ -62,9 +60,7 @@ const hardenEmbeddedSession = ({ app, partitionSession, preferChinese = false })
 
 export const configureEmbeddedWebAppSession = ({ app, session, partition }) => {
   if (!isEmbeddedWebAppPartition(partition)) return false;
-  const partitionSession = session.fromPartition(partition);
-  embeddedSessions.add(partitionSession);
-  hardenEmbeddedSession({ app, partitionSession, preferChinese: partition === DEEPSEEK_PARTITION });
+  hardenEmbeddedSession({ app, partitionSession: session.fromPartition(partition), preferChinese: partition === DEEPSEEK_PARTITION });
   return true;
 };
 
@@ -75,9 +71,7 @@ export const configureWebAppProxyForPartition = async ({ session, args, log }) =
   if (!isEmbeddedWebAppPartition(partition)) throw new Error('Invalid web app partition');
   const config = webAppProxyConfig(proxy);
   if (!config) throw new Error('Invalid proxy URL');
-  const partitionSession = session.fromPartition(partition);
-  embeddedSessions.add(partitionSession);
-  await partitionSession.setProxy(config);
+  await session.fromPartition(partition).setProxy(config);
   log?.info?.('[ai-chat-embeds] applied web app proxy', { partition, mode: proxy.mode });
   return { ok: true };
 };
